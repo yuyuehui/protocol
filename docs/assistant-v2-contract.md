@@ -66,8 +66,13 @@ im-server 发 215 内容、2122 快照时按 protojson `EmitUnpopulated` 输出�
 ### 1.5 群里提醒发起人（2026-11-14）
 
 - 群（`g_` / `sg_`）里的回复消息（215）发出时带 `MsgData.AtUserIDList = [发起人]`：服务端按群 @ 记录改发起人的会话，会话列表显示「有人@我」，老客户端也有，不需要开关。回复在受理时就建，提醒也在这时；之后的快照更新（2122）只改内容，不再提醒，结束时也不另发提醒。私聊不带，未受理提示（§5）不带。
-- 快照字段 `mentions`（`optional Mentions{ repeated string userIDs }`）：群里受理时由服务端填发起人，PC 在回复开头显示「@昵称」（昵称按群成员取），SDK 可据此把这条算作 @我。执行端保存快照时带的不算，服务端一律按受理时定的写回，重放也按保存的比对。规则：1–`MaxMentions = 10` 个不重复的用户 ID，每个 1–64 字节。
-- 老客户端认不出 `mentions`，整条会显示不了（§1.4），所以由 im-server 开关控制：`openim-api.yml` 的 `assistant.replyMentions`（环境变量 `IMENV_OPENIM_API_ASSISTANT_REPLYMENTIONS`），默认关，各端 SDK（PC、移动端、Web）都认这个字段后再开。开关只影响打开以后受理的回复。
+- 快照字段 `mentions`（`optional Mentions{ repeated string userIDs; repeated string displayNames }`）：群里受理时由服务端填发起人，PC 在回复开头按顺序显示「@昵称」，SDK 可据此把这条算作 @我。规则：1–`MaxMentions = 10` 个不重复的用户 ID，每个 1–64 字节；`displayNames` 和 `userIDs` 按位置对应，只用来显示，由服务端填。原来的 `assistant.replyMentions` 开关已去掉，群里的回复一直带 `mentions`。
+- 执行端 @ 指定的人（2026-12-10，数字员工后端待办第 8 项）：群里的工作，执行端在 `checkpoint` / `finish` 的快照里写 `mentions.userIDs`，就是这条回复要 @ 的人，不用另加字段。服务端整理后写回：
+  - 发起人一直排第一（执行端不用写，写了也排第一），后面按执行端写的顺序，去掉员工自己；连发起人最多 `MaxMentions` 个，多了整次写入拒绝（`arguments`）。
+  - 另加的人要是群里现在的成员，有一个不是就整次写入拒绝，`data.reason` 为 `mention_not_member`（HTTP 200，errCode 同参数错误）；去掉这个人重发即可。
+  - `displayNames` 由服务端填，执行端写的不算：已在名单里的沿用原来的（发起人是他发触发消息时的昵称），新加的取群昵称、没有群昵称的用用户资料昵称，之后改名不变。
+  - 执行端没写 `mentions` 的沿用上一次的名单；重放按保存的比对。私聊不 @ 人，写了也不算。
+  - 回复在受理时就建、那时只 @ 发起人；另加的人在结果对群里可见时（直接发到群里的跑完；要发起人确认的发布以后——发布前群里看到的快照只 @ 发起人）在这条回复上记一次 @（按这条回复的 seq 写群 @ 记录），会话列表显示「有人@我」。每个任务每人只记一次，没有离线推送。
 
 ## 2. im-server 内部接口（网关 → im-server，`/assistant/internal/*`）
 
@@ -264,7 +269,7 @@ im-server 与 im-chat 使用同一个 Redis 库。
   ```
 
   - `token`：只在新派的工作上带。同一条消息再派一次会换新令牌，插件按 serverMsgID 去重、用最新的。这份工作的 `assistant.*` 动作都在信封 `workToken` 里带回（网关只把摘要转给 im-server），补充材料沿用所属工作的令牌。im-server 默认不核对（`openim-api.yml` 的 `assistant.requireWorkToken` 关，环境变量 `IMENV_OPENIM_API_ASSISTANT_REQUIREWORKTOKEN`），插件都带上以后再打开。
-  - `supplement`：这条是所属工作的补充材料；`taskID`：补充到的工作已经开始时的 215 任务。
+  - `supplement`：这条是所属工作的补充材料；`taskID`：补充到的工作已经开始时的 215 任务。桌面端一次发送拆成多条（消息 `ex.pcSendBatch`，2026-12-10）时，同一发起人同一批次只建一份工作：先到的那条是工作本身，同批其余的都按它的补充材料下发、不另开回复卡，随工作一起结束（agent `CreateWorkReq.sendBatch`，im-chat 从消息 ex 取）；星云 Claw 执行的员工不按批次。
   - `tier`、`publishMode`、`selfConfirm`、`confirmerID`：这份工作的设置，字段名和取值与 `Work` 相同（`GroupTier`、`GroupPublishMode`），取建工作时定下的；补充材料带所属工作的，离线排队、上线补派的也带。`tier` 2 仅对话、3 只读、4 可写（不到可写不能发写操作确认，见 §2.6）；`publishMode` 1 发起人确认后发到群里、2 直接发；`confirmerID` 是写操作确认的处理人（群里没开 `selfConfirm` 的是雇佣人，其余是发起人）；交互的 `confirmerUserID`（§1.1）在处理人就是发起人时不设，其余和它一致。值为 0 / false / 空的省略，私聊一般只有 `confirmerID`。
 - 上行 `message.send`（OpenClaw outbound，主动发往别的会话）：
   - `markdown: true` 或 `contentType: 118` 时按 Markdown（118，正文 `{"content": "..."}`）发，其余一律按文本发。im-server 不收 118 时（参数错误，发送前就拒）网关自动退回文本，ack 照常成功。

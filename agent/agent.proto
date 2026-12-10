@@ -1593,6 +1593,9 @@ message CreateWorkReq {
   // 消息的文字摘要，记成新工作的需求（Work.request），≤4000 字，超出由服务端截断；补充消息不记。
   // 斜杠命令（/new、/stop 等）不建工作，im-chat 不调这个接口
   string request = 12;
+  // 桌面端一次发送拆成多条（文字、附件、文档卡片、引用等）时，每条消息 ex.pcSendBatch 里的批次号（≤64 字），im-chat 核过格式后带来，
+  // 不是一次发送拆出来的为空。同一员工、会话、发起人、批次只建一份工作，同批其余消息记成它的补充；定时工作、星云 Claw 执行的员工不按批次
+  string sendBatch = 13;
 }
 message CreateWorkResp {
   Work work = 1;

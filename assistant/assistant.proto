@@ -29,14 +29,21 @@ message AssistantElem {
   string phase = 9;
   string summary = 10;
   repeated Block blocks = 11;
-  // 回复提醒的人（2026-11-14）：群里受理时由服务端填发起人，执行端写的不算；PC 在回复开头显示“@昵称”。
+  // 回复要 @ 的人（2026-11-14）：群里受理时由服务端填发起人；PC 在回复开头按顺序显示“@昵称”。
+  // 2026-12-10 起执行端可以另加人：群里的工作在 checkpoint / finish 的快照里写 mentions.userIDs，就是这条回复要 @ 的人。
+  // 服务端整理成：发起人一直排第一（执行端不用写，写了也排第一），后面按执行端写的顺序，去掉员工自己；连发起人最多 MaxMentions 个，
+  // 多了整次写入拒绝（arguments）；另加的人要是群里现在的成员，有一个不是就整次写入拒绝（reason mention_not_member）。
+  // 显示名由服务端填，执行端写的 displayNames 不算。执行端没写这一项的沿用上一次的名单；私聊不 @ 人，写了也不算。
+  // 另加的人在结果对群里可见时（直接发到群里的跑完；要发起人确认的发布以后，发布前群里看到的只 @ 发起人）在这条回复上记一次 @，
+  // 会话列表显示“有人@我”。
   // 用 optional：没设时按 EmitUnpopulated 序列化也不输出
   optional Mentions mentions = 12;
 }
 // userIDs：1–MaxMentions 个不重复的用户 ID，每个 1–64 字节，认人只看它。
-// displayNames（2026-11-20）：和 userIDs 按位置一一对应的显示名，只用来显示“@昵称”。服务端受理时取发起人那条消息上的发送人昵称，
-// 不另查用户资料，之后改名也不变；老消息没有这一项。有就和 userIDs 一样多，每个按 MentionDisplayName 整理过（最多
-// MaxMentionNameRunes 个字符、没有控制字符、首尾没有空白），可以是空串。没有这一项或这一项是空串时客户端显示“@群成员”
+// displayNames（2026-11-20）：和 userIDs 按位置一一对应的显示名，只用来显示“@昵称”，由服务端填：发起人取他发触发消息时的发送人昵称；
+// 执行端另加的人取加进来时的群昵称，没有群昵称的用用户资料昵称。之后改名也不变；老消息没有这一项。有就和 userIDs 一样多，
+// 每个按 MentionDisplayName 整理过（最多 MaxMentionNameRunes 个字符、没有控制字符、首尾没有空白），可以是空串。
+// 没有这一项或这一项是空串时客户端显示“@群成员”
 message Mentions {
   repeated string userIDs = 1;
   repeated string displayNames = 2;

@@ -12906,7 +12906,10 @@ type CreateWorkReq struct {
 	Origin         string                 `protobuf:"bytes,11,opt,name=origin,proto3" json:"origin"` // 消息 ex 里的 agentOrigin：local_claw 是本地 Claw 交过来的
 	// 消息的文字摘要，记成新工作的需求（Work.request），≤4000 字，超出由服务端截断；补充消息不记。
 	// 斜杠命令（/new、/stop 等）不建工作，im-chat 不调这个接口
-	Request       string `protobuf:"bytes,12,opt,name=request,proto3" json:"request"`
+	Request string `protobuf:"bytes,12,opt,name=request,proto3" json:"request"`
+	// 桌面端一次发送拆成多条（文字、附件、文档卡片、引用等）时，每条消息 ex.pcSendBatch 里的批次号（≤64 字），im-chat 核过格式后带来，
+	// 不是一次发送拆出来的为空。同一员工、会话、发起人、批次只建一份工作，同批其余消息记成它的补充；定时工作、星云 Claw 执行的员工不按批次
+	SendBatch     string `protobuf:"bytes,13,opt,name=sendBatch,proto3" json:"sendBatch"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13021,6 +13024,13 @@ func (x *CreateWorkReq) GetOrigin() string {
 func (x *CreateWorkReq) GetRequest() string {
 	if x != nil {
 		return x.Request
+	}
+	return ""
+}
+
+func (x *CreateWorkReq) GetSendBatch() string {
+	if x != nil {
+		return x.SendBatch
 	}
 	return ""
 }
@@ -22784,7 +22794,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\vStopWorkReq\x12\x16\n" +
 	"\x06workID\x18\x01 \x01(\tR\x06workID\"6\n" +
 	"\fStopWorkResp\x12&\n" +
-	"\x04work\x18\x01 \x01(\v2\x12.openim.agent.WorkR\x04work\"\xed\x02\n" +
+	"\x04work\x18\x01 \x01(\v2\x12.openim.agent.WorkR\x04work\"\x8b\x03\n" +
 	"\rCreateWorkReq\x12\x14\n" +
 	"\x05botID\x18\x01 \x01(\tR\x05botID\x12&\n" +
 	"\x0econversationID\x18\x02 \x01(\tR\x0econversationID\x12\x18\n" +
@@ -22798,7 +22808,8 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\ttokenHash\x18\n" +
 	" \x01(\tR\ttokenHash\x12\x16\n" +
 	"\x06origin\x18\v \x01(\tR\x06origin\x12\x18\n" +
-	"\arequest\x18\f \x01(\tR\arequest\"\xe6\x01\n" +
+	"\arequest\x18\f \x01(\tR\arequest\x12\x1c\n" +
+	"\tsendBatch\x18\r \x01(\tR\tsendBatch\"\xe6\x01\n" +
 	"\x0eCreateWorkResp\x12&\n" +
 	"\x04work\x18\x01 \x01(\v2\x12.openim.agent.WorkR\x04work\x12\x1c\n" +
 	"\tduplicate\x18\x02 \x01(\bR\tduplicate\x12\x1e\n" +
