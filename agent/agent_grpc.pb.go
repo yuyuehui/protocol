@@ -89,6 +89,7 @@ const (
 	Agent_CheckWork_FullMethodName                   = "/openim.agent.Agent/checkWork"
 	Agent_TakeWorkByTask_FullMethodName              = "/openim.agent.Agent/takeWorkByTask"
 	Agent_SyncWorkByTask_FullMethodName              = "/openim.agent.Agent/syncWorkByTask"
+	Agent_AbsorbSupplement_FullMethodName            = "/openim.agent.Agent/absorbSupplement"
 	Agent_EndGroupWorks_FullMethodName               = "/openim.agent.Agent/endGroupWorks"
 	Agent_InstancesJoinedGroup_FullMethodName        = "/openim.agent.Agent/instancesJoinedGroup"
 	Agent_AdminGetCompanySetting_FullMethodName      = "/openim.agent.Agent/adminGetCompanySetting"
@@ -205,6 +206,7 @@ type AgentClient interface {
 	CheckWork(ctx context.Context, in *CheckWorkReq, opts ...grpc.CallOption) (*CheckWorkResp, error)
 	TakeWorkByTask(ctx context.Context, in *TakeWorkByTaskReq, opts ...grpc.CallOption) (*TakeWorkByTaskResp, error)
 	SyncWorkByTask(ctx context.Context, in *SyncWorkByTaskReq, opts ...grpc.CallOption) (*SyncWorkByTaskResp, error)
+	AbsorbSupplement(ctx context.Context, in *AbsorbSupplementReq, opts ...grpc.CallOption) (*AbsorbSupplementResp, error)
 	EndGroupWorks(ctx context.Context, in *EndGroupWorksReq, opts ...grpc.CallOption) (*EndGroupWorksResp, error)
 	InstancesJoinedGroup(ctx context.Context, in *InstancesJoinedGroupReq, opts ...grpc.CallOption) (*InstancesJoinedGroupResp, error)
 	// 后台：/agent/admin，只能操作当前企业的（见 agent.proto 开头）
@@ -955,6 +957,16 @@ func (c *agentClient) SyncWorkByTask(ctx context.Context, in *SyncWorkByTaskReq,
 	return out, nil
 }
 
+func (c *agentClient) AbsorbSupplement(ctx context.Context, in *AbsorbSupplementReq, opts ...grpc.CallOption) (*AbsorbSupplementResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AbsorbSupplementResp)
+	err := c.cc.Invoke(ctx, Agent_AbsorbSupplement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentClient) EndGroupWorks(ctx context.Context, in *EndGroupWorksReq, opts ...grpc.CallOption) (*EndGroupWorksResp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(EndGroupWorksResp)
@@ -1411,6 +1423,7 @@ type AgentServer interface {
 	CheckWork(context.Context, *CheckWorkReq) (*CheckWorkResp, error)
 	TakeWorkByTask(context.Context, *TakeWorkByTaskReq) (*TakeWorkByTaskResp, error)
 	SyncWorkByTask(context.Context, *SyncWorkByTaskReq) (*SyncWorkByTaskResp, error)
+	AbsorbSupplement(context.Context, *AbsorbSupplementReq) (*AbsorbSupplementResp, error)
 	EndGroupWorks(context.Context, *EndGroupWorksReq) (*EndGroupWorksResp, error)
 	InstancesJoinedGroup(context.Context, *InstancesJoinedGroupReq) (*InstancesJoinedGroupResp, error)
 	// 后台：/agent/admin，只能操作当前企业的（见 agent.proto 开头）
@@ -1670,6 +1683,9 @@ func (UnimplementedAgentServer) TakeWorkByTask(context.Context, *TakeWorkByTaskR
 }
 func (UnimplementedAgentServer) SyncWorkByTask(context.Context, *SyncWorkByTaskReq) (*SyncWorkByTaskResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncWorkByTask not implemented")
+}
+func (UnimplementedAgentServer) AbsorbSupplement(context.Context, *AbsorbSupplementReq) (*AbsorbSupplementResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method AbsorbSupplement not implemented")
 }
 func (UnimplementedAgentServer) EndGroupWorks(context.Context, *EndGroupWorksReq) (*EndGroupWorksResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method EndGroupWorks not implemented")
@@ -3066,6 +3082,24 @@ func _Agent_SyncWorkByTask_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Agent_AbsorbSupplement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AbsorbSupplementReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).AbsorbSupplement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Agent_AbsorbSupplement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).AbsorbSupplement(ctx, req.(*AbsorbSupplementReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Agent_EndGroupWorks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(EndGroupWorksReq)
 	if err := dec(in); err != nil {
@@ -4036,6 +4070,10 @@ var Agent_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "syncWorkByTask",
 			Handler:    _Agent_SyncWorkByTask_Handler,
+		},
+		{
+			MethodName: "absorbSupplement",
+			Handler:    _Agent_AbsorbSupplement_Handler,
 		},
 		{
 			MethodName: "endGroupWorks",

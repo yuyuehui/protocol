@@ -12256,10 +12256,12 @@ func (x *Work) GetChat() bool {
 }
 
 type WorkSupplement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MessageID     string                 `protobuf:"bytes,1,opt,name=messageID,proto3" json:"messageID"` // 补充消息的 serverMsgID
-	TaskID        string                 `protobuf:"bytes,2,opt,name=taskID,proto3" json:"taskID"`       // 执行电脑开始处理这条补充后的 215 任务
-	CreateTime    int64                  `protobuf:"varint,3,opt,name=createTime,proto3" json:"createTime"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MessageID  string                 `protobuf:"bytes,1,opt,name=messageID,proto3" json:"messageID"` // 补充消息的 serverMsgID
+	TaskID     string                 `protobuf:"bytes,2,opt,name=taskID,proto3" json:"taskID"`       // 执行电脑开始处理这条补充后的 215 任务
+	CreateTime int64                  `protobuf:"varint,3,opt,name=createTime,proto3" json:"createTime"`
+	// 执行端已把这条补充并进正在运行的主任务（absorbSupplement，2026-12-11）：不另开 215，随主任务一起结束
+	Absorbed      bool `protobuf:"varint,4,opt,name=absorbed,proto3" json:"absorbed"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12313,6 +12315,13 @@ func (x *WorkSupplement) GetCreateTime() int64 {
 		return x.CreateTime
 	}
 	return 0
+}
+
+func (x *WorkSupplement) GetAbsorbed() bool {
+	if x != nil {
+		return x.Absorbed
+	}
+	return false
 }
 
 // 用户端：查工作。私聊里的工作只有发起人、雇佣人能看；群里的工作现在的群成员都能看。看不了的、找不到的不返回
@@ -13859,6 +13868,142 @@ func (*SyncWorkByTaskResp) Descriptor() ([]byte, []int) {
 	return file_agent_agent_proto_rawDescGZIP(), []int{159}
 }
 
+// 执行端把同批的补充并进了正在运行的主任务（2026-12-11，配合发送批次 sendBatch）：网关动作 assistant.work.absorb 经 im-server API 调
+// （不开 HTTP 路由）。桌面端一次发送拆成多条时，同批后到的消息作为主工作的补充下发；执行端确认它已经进了主任务的同一次模型输入，
+// 就不给它开 215，调这个接口结掉它：之后算工作状态、结案、补派都把它当随主任务结束，不再算等着处理，也不再补派。
+// 校验：tokenHash 是这份工作的令牌（必须带）；sourceMsgID 是这份工作的补充；taskID 是这份工作的主任务。
+// 同一条补充重复调用照样成功；并进主任务以后这条补充不能再单独开任务（checkWork 开任务按 no_work 拒绝）。
+type AbsorbSupplementReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotID         string                 `protobuf:"bytes,1,opt,name=botID,proto3" json:"botID"`
+	WorkID        string                 `protobuf:"bytes,2,opt,name=workID,proto3" json:"workID"`           // 主工作（补充下发时 data.work.workID）
+	SourceMsgID   string                 `protobuf:"bytes,3,opt,name=sourceMsgID,proto3" json:"sourceMsgID"` // 被合并的补充消息的 serverMsgID
+	TaskID        string                 `protobuf:"bytes,4,opt,name=taskID,proto3" json:"taskID"`           // 主任务的 215 taskID
+	TokenHash     string                 `protobuf:"bytes,5,opt,name=tokenHash,proto3" json:"tokenHash"`     // 网关带来的工作令牌摘要
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbsorbSupplementReq) Reset() {
+	*x = AbsorbSupplementReq{}
+	mi := &file_agent_agent_proto_msgTypes[160]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbsorbSupplementReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbsorbSupplementReq) ProtoMessage() {}
+
+func (x *AbsorbSupplementReq) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_agent_proto_msgTypes[160]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbsorbSupplementReq.ProtoReflect.Descriptor instead.
+func (*AbsorbSupplementReq) Descriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{160}
+}
+
+func (x *AbsorbSupplementReq) GetBotID() string {
+	if x != nil {
+		return x.BotID
+	}
+	return ""
+}
+
+func (x *AbsorbSupplementReq) GetWorkID() string {
+	if x != nil {
+		return x.WorkID
+	}
+	return ""
+}
+
+func (x *AbsorbSupplementReq) GetSourceMsgID() string {
+	if x != nil {
+		return x.SourceMsgID
+	}
+	return ""
+}
+
+func (x *AbsorbSupplementReq) GetTaskID() string {
+	if x != nil {
+		return x.TaskID
+	}
+	return ""
+}
+
+func (x *AbsorbSupplementReq) GetTokenHash() string {
+	if x != nil {
+		return x.TokenHash
+	}
+	return ""
+}
+
+type AbsorbSupplementResp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Work  *Work                  `protobuf:"bytes,1,opt,name=work,proto3" json:"work"`
+	// 空：已合并（重复调用也是空）。不成功时执行端照常给这条补充开卡处理：
+	// supplement_revoked 补充已被撤回；supplement_opened 补充已有独立任务；work_ended 工作已结束；
+	// token_invalid 令牌不对；no_work 工作、补充、主任务对不上
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbsorbSupplementResp) Reset() {
+	*x = AbsorbSupplementResp{}
+	mi := &file_agent_agent_proto_msgTypes[161]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbsorbSupplementResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbsorbSupplementResp) ProtoMessage() {}
+
+func (x *AbsorbSupplementResp) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_agent_proto_msgTypes[161]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbsorbSupplementResp.ProtoReflect.Descriptor instead.
+func (*AbsorbSupplementResp) Descriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{161}
+}
+
+func (x *AbsorbSupplementResp) GetWork() *Work {
+	if x != nil {
+		return x.Work
+	}
+	return nil
+}
+
+func (x *AbsorbSupplementResp) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 // 实例出群、群解散、发起人退群时群服务调（不开 HTTP 路由）：群里没结束的工作结束为未完成，已结束、还没选发不发的按不发定下来；
 // 实例出群、群解散时删掉这些实例的群设置
 type EndGroupWorksReq struct {
@@ -13873,7 +14018,7 @@ type EndGroupWorksReq struct {
 
 func (x *EndGroupWorksReq) Reset() {
 	*x = EndGroupWorksReq{}
-	mi := &file_agent_agent_proto_msgTypes[160]
+	mi := &file_agent_agent_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13885,7 +14030,7 @@ func (x *EndGroupWorksReq) String() string {
 func (*EndGroupWorksReq) ProtoMessage() {}
 
 func (x *EndGroupWorksReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[160]
+	mi := &file_agent_agent_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13898,7 +14043,7 @@ func (x *EndGroupWorksReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndGroupWorksReq.ProtoReflect.Descriptor instead.
 func (*EndGroupWorksReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{160}
+	return file_agent_agent_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *EndGroupWorksReq) GetGroupID() string {
@@ -13938,7 +14083,7 @@ type EndGroupWorksResp struct {
 
 func (x *EndGroupWorksResp) Reset() {
 	*x = EndGroupWorksResp{}
-	mi := &file_agent_agent_proto_msgTypes[161]
+	mi := &file_agent_agent_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13950,7 +14095,7 @@ func (x *EndGroupWorksResp) String() string {
 func (*EndGroupWorksResp) ProtoMessage() {}
 
 func (x *EndGroupWorksResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[161]
+	mi := &file_agent_agent_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13963,7 +14108,7 @@ func (x *EndGroupWorksResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndGroupWorksResp.ProtoReflect.Descriptor instead.
 func (*EndGroupWorksResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{161}
+	return file_agent_agent_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *EndGroupWorksResp) GetCount() int32 {
@@ -13986,7 +14131,7 @@ type InstancesJoinedGroupReq struct {
 
 func (x *InstancesJoinedGroupReq) Reset() {
 	*x = InstancesJoinedGroupReq{}
-	mi := &file_agent_agent_proto_msgTypes[162]
+	mi := &file_agent_agent_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13998,7 +14143,7 @@ func (x *InstancesJoinedGroupReq) String() string {
 func (*InstancesJoinedGroupReq) ProtoMessage() {}
 
 func (x *InstancesJoinedGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[162]
+	mi := &file_agent_agent_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14011,7 +14156,7 @@ func (x *InstancesJoinedGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancesJoinedGroupReq.ProtoReflect.Descriptor instead.
 func (*InstancesJoinedGroupReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{162}
+	return file_agent_agent_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *InstancesJoinedGroupReq) GetGroupID() string {
@@ -14037,7 +14182,7 @@ type InstancesJoinedGroupResp struct {
 
 func (x *InstancesJoinedGroupResp) Reset() {
 	*x = InstancesJoinedGroupResp{}
-	mi := &file_agent_agent_proto_msgTypes[163]
+	mi := &file_agent_agent_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14049,7 +14194,7 @@ func (x *InstancesJoinedGroupResp) String() string {
 func (*InstancesJoinedGroupResp) ProtoMessage() {}
 
 func (x *InstancesJoinedGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[163]
+	mi := &file_agent_agent_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14062,7 +14207,7 @@ func (x *InstancesJoinedGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancesJoinedGroupResp.ProtoReflect.Descriptor instead.
 func (*InstancesJoinedGroupResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{163}
+	return file_agent_agent_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *InstancesJoinedGroupResp) GetSent() int32 {
@@ -14091,7 +14236,7 @@ type WorkEvent struct {
 
 func (x *WorkEvent) Reset() {
 	*x = WorkEvent{}
-	mi := &file_agent_agent_proto_msgTypes[164]
+	mi := &file_agent_agent_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14103,7 +14248,7 @@ func (x *WorkEvent) String() string {
 func (*WorkEvent) ProtoMessage() {}
 
 func (x *WorkEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[164]
+	mi := &file_agent_agent_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14116,7 +14261,7 @@ func (x *WorkEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkEvent.ProtoReflect.Descriptor instead.
 func (*WorkEvent) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{164}
+	return file_agent_agent_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *WorkEvent) GetEventID() string {
@@ -14185,7 +14330,7 @@ type ListWorkEventsReq struct {
 
 func (x *ListWorkEventsReq) Reset() {
 	*x = ListWorkEventsReq{}
-	mi := &file_agent_agent_proto_msgTypes[165]
+	mi := &file_agent_agent_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14197,7 +14342,7 @@ func (x *ListWorkEventsReq) String() string {
 func (*ListWorkEventsReq) ProtoMessage() {}
 
 func (x *ListWorkEventsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[165]
+	mi := &file_agent_agent_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14210,7 +14355,7 @@ func (x *ListWorkEventsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkEventsReq.ProtoReflect.Descriptor instead.
 func (*ListWorkEventsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{165}
+	return file_agent_agent_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *ListWorkEventsReq) GetWorkID() string {
@@ -14229,7 +14374,7 @@ type ListWorkEventsResp struct {
 
 func (x *ListWorkEventsResp) Reset() {
 	*x = ListWorkEventsResp{}
-	mi := &file_agent_agent_proto_msgTypes[166]
+	mi := &file_agent_agent_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14241,7 +14386,7 @@ func (x *ListWorkEventsResp) String() string {
 func (*ListWorkEventsResp) ProtoMessage() {}
 
 func (x *ListWorkEventsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[166]
+	mi := &file_agent_agent_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14254,7 +14399,7 @@ func (x *ListWorkEventsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkEventsResp.ProtoReflect.Descriptor instead.
 func (*ListWorkEventsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{166}
+	return file_agent_agent_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *ListWorkEventsResp) GetEvents() []*WorkEvent {
@@ -14276,7 +14421,7 @@ type FeedbackMessage struct {
 
 func (x *FeedbackMessage) Reset() {
 	*x = FeedbackMessage{}
-	mi := &file_agent_agent_proto_msgTypes[167]
+	mi := &file_agent_agent_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14288,7 +14433,7 @@ func (x *FeedbackMessage) String() string {
 func (*FeedbackMessage) ProtoMessage() {}
 
 func (x *FeedbackMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[167]
+	mi := &file_agent_agent_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14301,7 +14446,7 @@ func (x *FeedbackMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeedbackMessage.ProtoReflect.Descriptor instead.
 func (*FeedbackMessage) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{167}
+	return file_agent_agent_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *FeedbackMessage) GetRole() string {
@@ -14346,7 +14491,7 @@ type Feedback struct {
 
 func (x *Feedback) Reset() {
 	*x = Feedback{}
-	mi := &file_agent_agent_proto_msgTypes[168]
+	mi := &file_agent_agent_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14358,7 +14503,7 @@ func (x *Feedback) String() string {
 func (*Feedback) ProtoMessage() {}
 
 func (x *Feedback) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[168]
+	mi := &file_agent_agent_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14371,7 +14516,7 @@ func (x *Feedback) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Feedback.ProtoReflect.Descriptor instead.
 func (*Feedback) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{168}
+	return file_agent_agent_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *Feedback) GetFeedbackID() string {
@@ -14472,7 +14617,7 @@ type SubmitFeedbackReq struct {
 
 func (x *SubmitFeedbackReq) Reset() {
 	*x = SubmitFeedbackReq{}
-	mi := &file_agent_agent_proto_msgTypes[169]
+	mi := &file_agent_agent_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14484,7 +14629,7 @@ func (x *SubmitFeedbackReq) String() string {
 func (*SubmitFeedbackReq) ProtoMessage() {}
 
 func (x *SubmitFeedbackReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[169]
+	mi := &file_agent_agent_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14497,7 +14642,7 @@ func (x *SubmitFeedbackReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitFeedbackReq.ProtoReflect.Descriptor instead.
 func (*SubmitFeedbackReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{169}
+	return file_agent_agent_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *SubmitFeedbackReq) GetWorkID() string {
@@ -14544,7 +14689,7 @@ type SubmitFeedbackResp struct {
 
 func (x *SubmitFeedbackResp) Reset() {
 	*x = SubmitFeedbackResp{}
-	mi := &file_agent_agent_proto_msgTypes[170]
+	mi := &file_agent_agent_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14556,7 +14701,7 @@ func (x *SubmitFeedbackResp) String() string {
 func (*SubmitFeedbackResp) ProtoMessage() {}
 
 func (x *SubmitFeedbackResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[170]
+	mi := &file_agent_agent_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14569,7 +14714,7 @@ func (x *SubmitFeedbackResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitFeedbackResp.ProtoReflect.Descriptor instead.
 func (*SubmitFeedbackResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{170}
+	return file_agent_agent_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *SubmitFeedbackResp) GetFeedback() *Feedback {
@@ -14591,7 +14736,7 @@ type ListFeedbackReq struct {
 
 func (x *ListFeedbackReq) Reset() {
 	*x = ListFeedbackReq{}
-	mi := &file_agent_agent_proto_msgTypes[171]
+	mi := &file_agent_agent_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14603,7 +14748,7 @@ func (x *ListFeedbackReq) String() string {
 func (*ListFeedbackReq) ProtoMessage() {}
 
 func (x *ListFeedbackReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[171]
+	mi := &file_agent_agent_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14616,7 +14761,7 @@ func (x *ListFeedbackReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFeedbackReq.ProtoReflect.Descriptor instead.
 func (*ListFeedbackReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{171}
+	return file_agent_agent_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *ListFeedbackReq) GetAgentID() string {
@@ -14650,7 +14795,7 @@ type ListFeedbackResp struct {
 
 func (x *ListFeedbackResp) Reset() {
 	*x = ListFeedbackResp{}
-	mi := &file_agent_agent_proto_msgTypes[172]
+	mi := &file_agent_agent_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14662,7 +14807,7 @@ func (x *ListFeedbackResp) String() string {
 func (*ListFeedbackResp) ProtoMessage() {}
 
 func (x *ListFeedbackResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[172]
+	mi := &file_agent_agent_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14675,7 +14820,7 @@ func (x *ListFeedbackResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFeedbackResp.ProtoReflect.Descriptor instead.
 func (*ListFeedbackResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{172}
+	return file_agent_agent_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *ListFeedbackResp) GetTotal() int64 {
@@ -14704,7 +14849,7 @@ type HandoffWorkReq struct {
 
 func (x *HandoffWorkReq) Reset() {
 	*x = HandoffWorkReq{}
-	mi := &file_agent_agent_proto_msgTypes[173]
+	mi := &file_agent_agent_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14716,7 +14861,7 @@ func (x *HandoffWorkReq) String() string {
 func (*HandoffWorkReq) ProtoMessage() {}
 
 func (x *HandoffWorkReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[173]
+	mi := &file_agent_agent_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14729,7 +14874,7 @@ func (x *HandoffWorkReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffWorkReq.ProtoReflect.Descriptor instead.
 func (*HandoffWorkReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{173}
+	return file_agent_agent_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *HandoffWorkReq) GetInstanceID() string {
@@ -14759,7 +14904,7 @@ type HandoffWorkResp struct {
 
 func (x *HandoffWorkResp) Reset() {
 	*x = HandoffWorkResp{}
-	mi := &file_agent_agent_proto_msgTypes[174]
+	mi := &file_agent_agent_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14771,7 +14916,7 @@ func (x *HandoffWorkResp) String() string {
 func (*HandoffWorkResp) ProtoMessage() {}
 
 func (x *HandoffWorkResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[174]
+	mi := &file_agent_agent_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14784,7 +14929,7 @@ func (x *HandoffWorkResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffWorkResp.ProtoReflect.Descriptor instead.
 func (*HandoffWorkResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{174}
+	return file_agent_agent_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *HandoffWorkResp) GetConversationID() string {
@@ -14837,7 +14982,7 @@ type CreateSubWorkReq struct {
 
 func (x *CreateSubWorkReq) Reset() {
 	*x = CreateSubWorkReq{}
-	mi := &file_agent_agent_proto_msgTypes[175]
+	mi := &file_agent_agent_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14849,7 +14994,7 @@ func (x *CreateSubWorkReq) String() string {
 func (*CreateSubWorkReq) ProtoMessage() {}
 
 func (x *CreateSubWorkReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[175]
+	mi := &file_agent_agent_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14862,7 +15007,7 @@ func (x *CreateSubWorkReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSubWorkReq.ProtoReflect.Descriptor instead.
 func (*CreateSubWorkReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{175}
+	return file_agent_agent_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *CreateSubWorkReq) GetParentWorkID() string {
@@ -14902,7 +15047,7 @@ type CreateSubWorkResp struct {
 
 func (x *CreateSubWorkResp) Reset() {
 	*x = CreateSubWorkResp{}
-	mi := &file_agent_agent_proto_msgTypes[176]
+	mi := &file_agent_agent_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14914,7 +15059,7 @@ func (x *CreateSubWorkResp) String() string {
 func (*CreateSubWorkResp) ProtoMessage() {}
 
 func (x *CreateSubWorkResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[176]
+	mi := &file_agent_agent_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14927,7 +15072,7 @@ func (x *CreateSubWorkResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSubWorkResp.ProtoReflect.Descriptor instead.
 func (*CreateSubWorkResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{176}
+	return file_agent_agent_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *CreateSubWorkResp) GetWork() *Work {
@@ -14948,7 +15093,7 @@ type ClaimSubWorkReq struct {
 
 func (x *ClaimSubWorkReq) Reset() {
 	*x = ClaimSubWorkReq{}
-	mi := &file_agent_agent_proto_msgTypes[177]
+	mi := &file_agent_agent_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14960,7 +15105,7 @@ func (x *ClaimSubWorkReq) String() string {
 func (*ClaimSubWorkReq) ProtoMessage() {}
 
 func (x *ClaimSubWorkReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[177]
+	mi := &file_agent_agent_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14973,7 +15118,7 @@ func (x *ClaimSubWorkReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimSubWorkReq.ProtoReflect.Descriptor instead.
 func (*ClaimSubWorkReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{177}
+	return file_agent_agent_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *ClaimSubWorkReq) GetWorkID() string {
@@ -15000,7 +15145,7 @@ type ClaimSubWorkResp struct {
 
 func (x *ClaimSubWorkResp) Reset() {
 	*x = ClaimSubWorkResp{}
-	mi := &file_agent_agent_proto_msgTypes[178]
+	mi := &file_agent_agent_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15012,7 +15157,7 @@ func (x *ClaimSubWorkResp) String() string {
 func (*ClaimSubWorkResp) ProtoMessage() {}
 
 func (x *ClaimSubWorkResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[178]
+	mi := &file_agent_agent_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15025,7 +15170,7 @@ func (x *ClaimSubWorkResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimSubWorkResp.ProtoReflect.Descriptor instead.
 func (*ClaimSubWorkResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{178}
+	return file_agent_agent_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *ClaimSubWorkResp) GetWork() *Work {
@@ -15055,7 +15200,7 @@ type ReportSubWorkReq struct {
 
 func (x *ReportSubWorkReq) Reset() {
 	*x = ReportSubWorkReq{}
-	mi := &file_agent_agent_proto_msgTypes[179]
+	mi := &file_agent_agent_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15067,7 +15212,7 @@ func (x *ReportSubWorkReq) String() string {
 func (*ReportSubWorkReq) ProtoMessage() {}
 
 func (x *ReportSubWorkReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[179]
+	mi := &file_agent_agent_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15080,7 +15225,7 @@ func (x *ReportSubWorkReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportSubWorkReq.ProtoReflect.Descriptor instead.
 func (*ReportSubWorkReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{179}
+	return file_agent_agent_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *ReportSubWorkReq) GetWorkID() string {
@@ -15120,7 +15265,7 @@ type ReportSubWorkResp struct {
 
 func (x *ReportSubWorkResp) Reset() {
 	*x = ReportSubWorkResp{}
-	mi := &file_agent_agent_proto_msgTypes[180]
+	mi := &file_agent_agent_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15132,7 +15277,7 @@ func (x *ReportSubWorkResp) String() string {
 func (*ReportSubWorkResp) ProtoMessage() {}
 
 func (x *ReportSubWorkResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[180]
+	mi := &file_agent_agent_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15145,7 +15290,7 @@ func (x *ReportSubWorkResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportSubWorkResp.ProtoReflect.Descriptor instead.
 func (*ReportSubWorkResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{180}
+	return file_agent_agent_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *ReportSubWorkResp) GetWork() *Work {
@@ -15167,7 +15312,7 @@ type PublishWorkReq struct {
 
 func (x *PublishWorkReq) Reset() {
 	*x = PublishWorkReq{}
-	mi := &file_agent_agent_proto_msgTypes[181]
+	mi := &file_agent_agent_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15179,7 +15324,7 @@ func (x *PublishWorkReq) String() string {
 func (*PublishWorkReq) ProtoMessage() {}
 
 func (x *PublishWorkReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[181]
+	mi := &file_agent_agent_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15192,7 +15337,7 @@ func (x *PublishWorkReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishWorkReq.ProtoReflect.Descriptor instead.
 func (*PublishWorkReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{181}
+	return file_agent_agent_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *PublishWorkReq) GetWorkID() string {
@@ -15218,7 +15363,7 @@ type PublishWorkResp struct {
 
 func (x *PublishWorkResp) Reset() {
 	*x = PublishWorkResp{}
-	mi := &file_agent_agent_proto_msgTypes[182]
+	mi := &file_agent_agent_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15230,7 +15375,7 @@ func (x *PublishWorkResp) String() string {
 func (*PublishWorkResp) ProtoMessage() {}
 
 func (x *PublishWorkResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[182]
+	mi := &file_agent_agent_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15243,7 +15388,7 @@ func (x *PublishWorkResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishWorkResp.ProtoReflect.Descriptor instead.
 func (*PublishWorkResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{182}
+	return file_agent_agent_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *PublishWorkResp) GetWork() *Work {
@@ -15264,7 +15409,7 @@ type GroupMemberSetting struct {
 
 func (x *GroupMemberSetting) Reset() {
 	*x = GroupMemberSetting{}
-	mi := &file_agent_agent_proto_msgTypes[183]
+	mi := &file_agent_agent_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15276,7 +15421,7 @@ func (x *GroupMemberSetting) String() string {
 func (*GroupMemberSetting) ProtoMessage() {}
 
 func (x *GroupMemberSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[183]
+	mi := &file_agent_agent_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15289,7 +15434,7 @@ func (x *GroupMemberSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupMemberSetting.ProtoReflect.Descriptor instead.
 func (*GroupMemberSetting) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{183}
+	return file_agent_agent_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *GroupMemberSetting) GetUserID() string {
@@ -15335,7 +15480,7 @@ type GroupSetting struct {
 
 func (x *GroupSetting) Reset() {
 	*x = GroupSetting{}
-	mi := &file_agent_agent_proto_msgTypes[184]
+	mi := &file_agent_agent_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15347,7 +15492,7 @@ func (x *GroupSetting) String() string {
 func (*GroupSetting) ProtoMessage() {}
 
 func (x *GroupSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[184]
+	mi := &file_agent_agent_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15360,7 +15505,7 @@ func (x *GroupSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupSetting.ProtoReflect.Descriptor instead.
 func (*GroupSetting) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{184}
+	return file_agent_agent_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *GroupSetting) GetInstanceID() string {
@@ -15452,7 +15597,7 @@ type GetGroupSettingReq struct {
 
 func (x *GetGroupSettingReq) Reset() {
 	*x = GetGroupSettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[185]
+	mi := &file_agent_agent_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15464,7 +15609,7 @@ func (x *GetGroupSettingReq) String() string {
 func (*GetGroupSettingReq) ProtoMessage() {}
 
 func (x *GetGroupSettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[185]
+	mi := &file_agent_agent_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15477,7 +15622,7 @@ func (x *GetGroupSettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupSettingReq.ProtoReflect.Descriptor instead.
 func (*GetGroupSettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{185}
+	return file_agent_agent_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *GetGroupSettingReq) GetInstanceID() string {
@@ -15513,7 +15658,7 @@ type GetGroupSettingResp struct {
 
 func (x *GetGroupSettingResp) Reset() {
 	*x = GetGroupSettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[186]
+	mi := &file_agent_agent_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15525,7 +15670,7 @@ func (x *GetGroupSettingResp) String() string {
 func (*GetGroupSettingResp) ProtoMessage() {}
 
 func (x *GetGroupSettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[186]
+	mi := &file_agent_agent_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15538,7 +15683,7 @@ func (x *GetGroupSettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupSettingResp.ProtoReflect.Descriptor instead.
 func (*GetGroupSettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{186}
+	return file_agent_agent_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *GetGroupSettingResp) GetSetting() *GroupSetting {
@@ -15587,7 +15732,7 @@ type SetGroupSettingReq struct {
 
 func (x *SetGroupSettingReq) Reset() {
 	*x = SetGroupSettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[187]
+	mi := &file_agent_agent_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15599,7 +15744,7 @@ func (x *SetGroupSettingReq) String() string {
 func (*SetGroupSettingReq) ProtoMessage() {}
 
 func (x *SetGroupSettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[187]
+	mi := &file_agent_agent_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15612,7 +15757,7 @@ func (x *SetGroupSettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGroupSettingReq.ProtoReflect.Descriptor instead.
 func (*SetGroupSettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{187}
+	return file_agent_agent_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *SetGroupSettingReq) GetInstanceID() string {
@@ -15674,7 +15819,7 @@ type SetGroupSettingResp struct {
 
 func (x *SetGroupSettingResp) Reset() {
 	*x = SetGroupSettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[188]
+	mi := &file_agent_agent_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15686,7 +15831,7 @@ func (x *SetGroupSettingResp) String() string {
 func (*SetGroupSettingResp) ProtoMessage() {}
 
 func (x *SetGroupSettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[188]
+	mi := &file_agent_agent_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15699,7 +15844,7 @@ func (x *SetGroupSettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGroupSettingResp.ProtoReflect.Descriptor instead.
 func (*SetGroupSettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{188}
+	return file_agent_agent_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *SetGroupSettingResp) GetSetting() *GroupSetting {
@@ -15727,7 +15872,7 @@ type ListGroupAgentsReq struct {
 
 func (x *ListGroupAgentsReq) Reset() {
 	*x = ListGroupAgentsReq{}
-	mi := &file_agent_agent_proto_msgTypes[189]
+	mi := &file_agent_agent_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15739,7 +15884,7 @@ func (x *ListGroupAgentsReq) String() string {
 func (*ListGroupAgentsReq) ProtoMessage() {}
 
 func (x *ListGroupAgentsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[189]
+	mi := &file_agent_agent_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15752,7 +15897,7 @@ func (x *ListGroupAgentsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupAgentsReq.ProtoReflect.Descriptor instead.
 func (*ListGroupAgentsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{189}
+	return file_agent_agent_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *ListGroupAgentsReq) GetGroupID() string {
@@ -15782,7 +15927,7 @@ type GroupAgent struct {
 
 func (x *GroupAgent) Reset() {
 	*x = GroupAgent{}
-	mi := &file_agent_agent_proto_msgTypes[190]
+	mi := &file_agent_agent_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15794,7 +15939,7 @@ func (x *GroupAgent) String() string {
 func (*GroupAgent) ProtoMessage() {}
 
 func (x *GroupAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[190]
+	mi := &file_agent_agent_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15807,7 +15952,7 @@ func (x *GroupAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupAgent.ProtoReflect.Descriptor instead.
 func (*GroupAgent) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{190}
+	return file_agent_agent_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *GroupAgent) GetInstanceID() string {
@@ -15896,7 +16041,7 @@ type ListGroupAgentsResp struct {
 
 func (x *ListGroupAgentsResp) Reset() {
 	*x = ListGroupAgentsResp{}
-	mi := &file_agent_agent_proto_msgTypes[191]
+	mi := &file_agent_agent_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15908,7 +16053,7 @@ func (x *ListGroupAgentsResp) String() string {
 func (*ListGroupAgentsResp) ProtoMessage() {}
 
 func (x *ListGroupAgentsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[191]
+	mi := &file_agent_agent_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15921,7 +16066,7 @@ func (x *ListGroupAgentsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupAgentsResp.ProtoReflect.Descriptor instead.
 func (*ListGroupAgentsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{191}
+	return file_agent_agent_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *ListGroupAgentsResp) GetAgents() []*GroupAgent {
@@ -15947,7 +16092,7 @@ type InstanceSetting struct {
 
 func (x *InstanceSetting) Reset() {
 	*x = InstanceSetting{}
-	mi := &file_agent_agent_proto_msgTypes[192]
+	mi := &file_agent_agent_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15959,7 +16104,7 @@ func (x *InstanceSetting) String() string {
 func (*InstanceSetting) ProtoMessage() {}
 
 func (x *InstanceSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[192]
+	mi := &file_agent_agent_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15972,7 +16117,7 @@ func (x *InstanceSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceSetting.ProtoReflect.Descriptor instead.
 func (*InstanceSetting) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{192}
+	return file_agent_agent_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *InstanceSetting) GetMemoryEnabled() bool {
@@ -16027,7 +16172,7 @@ type GetInstanceSettingReq struct {
 
 func (x *GetInstanceSettingReq) Reset() {
 	*x = GetInstanceSettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[193]
+	mi := &file_agent_agent_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16039,7 +16184,7 @@ func (x *GetInstanceSettingReq) String() string {
 func (*GetInstanceSettingReq) ProtoMessage() {}
 
 func (x *GetInstanceSettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[193]
+	mi := &file_agent_agent_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16052,7 +16197,7 @@ func (x *GetInstanceSettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInstanceSettingReq.ProtoReflect.Descriptor instead.
 func (*GetInstanceSettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{193}
+	return file_agent_agent_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *GetInstanceSettingReq) GetInstanceID() string {
@@ -16071,7 +16216,7 @@ type GetInstanceSettingResp struct {
 
 func (x *GetInstanceSettingResp) Reset() {
 	*x = GetInstanceSettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[194]
+	mi := &file_agent_agent_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16083,7 +16228,7 @@ func (x *GetInstanceSettingResp) String() string {
 func (*GetInstanceSettingResp) ProtoMessage() {}
 
 func (x *GetInstanceSettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[194]
+	mi := &file_agent_agent_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16096,7 +16241,7 @@ func (x *GetInstanceSettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInstanceSettingResp.ProtoReflect.Descriptor instead.
 func (*GetInstanceSettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{194}
+	return file_agent_agent_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *GetInstanceSettingResp) GetSetting() *InstanceSetting {
@@ -16121,7 +16266,7 @@ type SetInstanceSettingReq struct {
 
 func (x *SetInstanceSettingReq) Reset() {
 	*x = SetInstanceSettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[195]
+	mi := &file_agent_agent_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16133,7 +16278,7 @@ func (x *SetInstanceSettingReq) String() string {
 func (*SetInstanceSettingReq) ProtoMessage() {}
 
 func (x *SetInstanceSettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[195]
+	mi := &file_agent_agent_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16146,7 +16291,7 @@ func (x *SetInstanceSettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetInstanceSettingReq.ProtoReflect.Descriptor instead.
 func (*SetInstanceSettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{195}
+	return file_agent_agent_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *SetInstanceSettingReq) GetInstanceID() string {
@@ -16200,7 +16345,7 @@ type SetInstanceSettingResp struct {
 
 func (x *SetInstanceSettingResp) Reset() {
 	*x = SetInstanceSettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[196]
+	mi := &file_agent_agent_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16212,7 +16357,7 @@ func (x *SetInstanceSettingResp) String() string {
 func (*SetInstanceSettingResp) ProtoMessage() {}
 
 func (x *SetInstanceSettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[196]
+	mi := &file_agent_agent_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16225,7 +16370,7 @@ func (x *SetInstanceSettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetInstanceSettingResp.ProtoReflect.Descriptor instead.
 func (*SetInstanceSettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{196}
+	return file_agent_agent_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *SetInstanceSettingResp) GetSetting() *InstanceSetting {
@@ -16252,7 +16397,7 @@ type Memory struct {
 
 func (x *Memory) Reset() {
 	*x = Memory{}
-	mi := &file_agent_agent_proto_msgTypes[197]
+	mi := &file_agent_agent_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16264,7 +16409,7 @@ func (x *Memory) String() string {
 func (*Memory) ProtoMessage() {}
 
 func (x *Memory) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[197]
+	mi := &file_agent_agent_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16277,7 +16422,7 @@ func (x *Memory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Memory.ProtoReflect.Descriptor instead.
 func (*Memory) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{197}
+	return file_agent_agent_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *Memory) GetMemoryID() string {
@@ -16347,7 +16492,7 @@ type ListMemoriesReq struct {
 
 func (x *ListMemoriesReq) Reset() {
 	*x = ListMemoriesReq{}
-	mi := &file_agent_agent_proto_msgTypes[198]
+	mi := &file_agent_agent_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16359,7 +16504,7 @@ func (x *ListMemoriesReq) String() string {
 func (*ListMemoriesReq) ProtoMessage() {}
 
 func (x *ListMemoriesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[198]
+	mi := &file_agent_agent_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16372,7 +16517,7 @@ func (x *ListMemoriesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesReq.ProtoReflect.Descriptor instead.
 func (*ListMemoriesReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{198}
+	return file_agent_agent_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *ListMemoriesReq) GetInstanceID() string {
@@ -16400,7 +16545,7 @@ type ListMemoriesResp struct {
 
 func (x *ListMemoriesResp) Reset() {
 	*x = ListMemoriesResp{}
-	mi := &file_agent_agent_proto_msgTypes[199]
+	mi := &file_agent_agent_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16412,7 +16557,7 @@ func (x *ListMemoriesResp) String() string {
 func (*ListMemoriesResp) ProtoMessage() {}
 
 func (x *ListMemoriesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[199]
+	mi := &file_agent_agent_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16425,7 +16570,7 @@ func (x *ListMemoriesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesResp.ProtoReflect.Descriptor instead.
 func (*ListMemoriesResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{199}
+	return file_agent_agent_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *ListMemoriesResp) GetMemories() []*Memory {
@@ -16464,7 +16609,7 @@ type SaveMemoryReq struct {
 
 func (x *SaveMemoryReq) Reset() {
 	*x = SaveMemoryReq{}
-	mi := &file_agent_agent_proto_msgTypes[200]
+	mi := &file_agent_agent_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16476,7 +16621,7 @@ func (x *SaveMemoryReq) String() string {
 func (*SaveMemoryReq) ProtoMessage() {}
 
 func (x *SaveMemoryReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[200]
+	mi := &file_agent_agent_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16489,7 +16634,7 @@ func (x *SaveMemoryReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryReq.ProtoReflect.Descriptor instead.
 func (*SaveMemoryReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{200}
+	return file_agent_agent_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *SaveMemoryReq) GetInstanceID() string {
@@ -16538,7 +16683,7 @@ type SaveMemoryResp struct {
 
 func (x *SaveMemoryResp) Reset() {
 	*x = SaveMemoryResp{}
-	mi := &file_agent_agent_proto_msgTypes[201]
+	mi := &file_agent_agent_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16550,7 +16695,7 @@ func (x *SaveMemoryResp) String() string {
 func (*SaveMemoryResp) ProtoMessage() {}
 
 func (x *SaveMemoryResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[201]
+	mi := &file_agent_agent_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16563,7 +16708,7 @@ func (x *SaveMemoryResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryResp.ProtoReflect.Descriptor instead.
 func (*SaveMemoryResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{201}
+	return file_agent_agent_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *SaveMemoryResp) GetMemory() *Memory {
@@ -16600,7 +16745,7 @@ type UpdateMemoryReq struct {
 
 func (x *UpdateMemoryReq) Reset() {
 	*x = UpdateMemoryReq{}
-	mi := &file_agent_agent_proto_msgTypes[202]
+	mi := &file_agent_agent_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16612,7 +16757,7 @@ func (x *UpdateMemoryReq) String() string {
 func (*UpdateMemoryReq) ProtoMessage() {}
 
 func (x *UpdateMemoryReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[202]
+	mi := &file_agent_agent_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16625,7 +16770,7 @@ func (x *UpdateMemoryReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMemoryReq.ProtoReflect.Descriptor instead.
 func (*UpdateMemoryReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{202}
+	return file_agent_agent_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *UpdateMemoryReq) GetInstanceID() string {
@@ -16665,7 +16810,7 @@ type UpdateMemoryResp struct {
 
 func (x *UpdateMemoryResp) Reset() {
 	*x = UpdateMemoryResp{}
-	mi := &file_agent_agent_proto_msgTypes[203]
+	mi := &file_agent_agent_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16677,7 +16822,7 @@ func (x *UpdateMemoryResp) String() string {
 func (*UpdateMemoryResp) ProtoMessage() {}
 
 func (x *UpdateMemoryResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[203]
+	mi := &file_agent_agent_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16690,7 +16835,7 @@ func (x *UpdateMemoryResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMemoryResp.ProtoReflect.Descriptor instead.
 func (*UpdateMemoryResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{203}
+	return file_agent_agent_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *UpdateMemoryResp) GetMemory() *Memory {
@@ -16712,7 +16857,7 @@ type DeleteMemoriesReq struct {
 
 func (x *DeleteMemoriesReq) Reset() {
 	*x = DeleteMemoriesReq{}
-	mi := &file_agent_agent_proto_msgTypes[204]
+	mi := &file_agent_agent_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16724,7 +16869,7 @@ func (x *DeleteMemoriesReq) String() string {
 func (*DeleteMemoriesReq) ProtoMessage() {}
 
 func (x *DeleteMemoriesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[204]
+	mi := &file_agent_agent_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16737,7 +16882,7 @@ func (x *DeleteMemoriesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoriesReq.ProtoReflect.Descriptor instead.
 func (*DeleteMemoriesReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{204}
+	return file_agent_agent_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *DeleteMemoriesReq) GetInstanceID() string {
@@ -16772,7 +16917,7 @@ type DeleteMemoriesResp struct {
 
 func (x *DeleteMemoriesResp) Reset() {
 	*x = DeleteMemoriesResp{}
-	mi := &file_agent_agent_proto_msgTypes[205]
+	mi := &file_agent_agent_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16784,7 +16929,7 @@ func (x *DeleteMemoriesResp) String() string {
 func (*DeleteMemoriesResp) ProtoMessage() {}
 
 func (x *DeleteMemoriesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[205]
+	mi := &file_agent_agent_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16797,7 +16942,7 @@ func (x *DeleteMemoriesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoriesResp.ProtoReflect.Descriptor instead.
 func (*DeleteMemoriesResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{205}
+	return file_agent_agent_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *DeleteMemoriesResp) GetDeleted() int64 {
@@ -16834,7 +16979,7 @@ type Scope struct {
 
 func (x *Scope) Reset() {
 	*x = Scope{}
-	mi := &file_agent_agent_proto_msgTypes[206]
+	mi := &file_agent_agent_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16846,7 +16991,7 @@ func (x *Scope) String() string {
 func (*Scope) ProtoMessage() {}
 
 func (x *Scope) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[206]
+	mi := &file_agent_agent_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16859,7 +17004,7 @@ func (x *Scope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Scope.ProtoReflect.Descriptor instead.
 func (*Scope) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{206}
+	return file_agent_agent_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *Scope) GetAll() bool {
@@ -16900,7 +17045,7 @@ type ScopeDepartment struct {
 
 func (x *ScopeDepartment) Reset() {
 	*x = ScopeDepartment{}
-	mi := &file_agent_agent_proto_msgTypes[207]
+	mi := &file_agent_agent_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16912,7 +17057,7 @@ func (x *ScopeDepartment) String() string {
 func (*ScopeDepartment) ProtoMessage() {}
 
 func (x *ScopeDepartment) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[207]
+	mi := &file_agent_agent_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16925,7 +17070,7 @@ func (x *ScopeDepartment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeDepartment.ProtoReflect.Descriptor instead.
 func (*ScopeDepartment) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{207}
+	return file_agent_agent_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *ScopeDepartment) GetDepartmentID() string {
@@ -16954,7 +17099,7 @@ type PeopleRule struct {
 
 func (x *PeopleRule) Reset() {
 	*x = PeopleRule{}
-	mi := &file_agent_agent_proto_msgTypes[208]
+	mi := &file_agent_agent_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16966,7 +17111,7 @@ func (x *PeopleRule) String() string {
 func (*PeopleRule) ProtoMessage() {}
 
 func (x *PeopleRule) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[208]
+	mi := &file_agent_agent_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16979,7 +17124,7 @@ func (x *PeopleRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeopleRule.ProtoReflect.Descriptor instead.
 func (*PeopleRule) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{208}
+	return file_agent_agent_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *PeopleRule) GetDepartments() []*ScopeDepartment {
@@ -17019,7 +17164,7 @@ type PeopleGroup struct {
 
 func (x *PeopleGroup) Reset() {
 	*x = PeopleGroup{}
-	mi := &file_agent_agent_proto_msgTypes[209]
+	mi := &file_agent_agent_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17031,7 +17176,7 @@ func (x *PeopleGroup) String() string {
 func (*PeopleGroup) ProtoMessage() {}
 
 func (x *PeopleGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[209]
+	mi := &file_agent_agent_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17044,7 +17189,7 @@ func (x *PeopleGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeopleGroup.ProtoReflect.Descriptor instead.
 func (*PeopleGroup) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{209}
+	return file_agent_agent_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *PeopleGroup) GetGroupID() string {
@@ -17154,7 +17299,7 @@ type ScopeName struct {
 
 func (x *ScopeName) Reset() {
 	*x = ScopeName{}
-	mi := &file_agent_agent_proto_msgTypes[210]
+	mi := &file_agent_agent_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17166,7 +17311,7 @@ func (x *ScopeName) String() string {
 func (*ScopeName) ProtoMessage() {}
 
 func (x *ScopeName) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[210]
+	mi := &file_agent_agent_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17179,7 +17324,7 @@ func (x *ScopeName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeName.ProtoReflect.Descriptor instead.
 func (*ScopeName) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{210}
+	return file_agent_agent_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *ScopeName) GetType() ScopeItemType {
@@ -17248,7 +17393,7 @@ type ScopeOption struct {
 
 func (x *ScopeOption) Reset() {
 	*x = ScopeOption{}
-	mi := &file_agent_agent_proto_msgTypes[211]
+	mi := &file_agent_agent_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17260,7 +17405,7 @@ func (x *ScopeOption) String() string {
 func (*ScopeOption) ProtoMessage() {}
 
 func (x *ScopeOption) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[211]
+	mi := &file_agent_agent_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17273,7 +17418,7 @@ func (x *ScopeOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeOption.ProtoReflect.Descriptor instead.
 func (*ScopeOption) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{211}
+	return file_agent_agent_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *ScopeOption) GetType() ScopeItemType {
@@ -17347,7 +17492,7 @@ type PeopleGroupMember struct {
 
 func (x *PeopleGroupMember) Reset() {
 	*x = PeopleGroupMember{}
-	mi := &file_agent_agent_proto_msgTypes[212]
+	mi := &file_agent_agent_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17359,7 +17504,7 @@ func (x *PeopleGroupMember) String() string {
 func (*PeopleGroupMember) ProtoMessage() {}
 
 func (x *PeopleGroupMember) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[212]
+	mi := &file_agent_agent_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17372,7 +17517,7 @@ func (x *PeopleGroupMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeopleGroupMember.ProtoReflect.Descriptor instead.
 func (*PeopleGroupMember) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{212}
+	return file_agent_agent_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *PeopleGroupMember) GetUserID() string {
@@ -17437,7 +17582,7 @@ type UserPeopleGroup struct {
 
 func (x *UserPeopleGroup) Reset() {
 	*x = UserPeopleGroup{}
-	mi := &file_agent_agent_proto_msgTypes[213]
+	mi := &file_agent_agent_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17449,7 +17594,7 @@ func (x *UserPeopleGroup) String() string {
 func (*UserPeopleGroup) ProtoMessage() {}
 
 func (x *UserPeopleGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[213]
+	mi := &file_agent_agent_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17462,7 +17607,7 @@ func (x *UserPeopleGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserPeopleGroup.ProtoReflect.Descriptor instead.
 func (*UserPeopleGroup) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{213}
+	return file_agent_agent_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *UserPeopleGroup) GetGroupID() string {
@@ -17505,7 +17650,7 @@ type PeopleGroupRef struct {
 
 func (x *PeopleGroupRef) Reset() {
 	*x = PeopleGroupRef{}
-	mi := &file_agent_agent_proto_msgTypes[214]
+	mi := &file_agent_agent_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17517,7 +17662,7 @@ func (x *PeopleGroupRef) String() string {
 func (*PeopleGroupRef) ProtoMessage() {}
 
 func (x *PeopleGroupRef) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[214]
+	mi := &file_agent_agent_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17530,7 +17675,7 @@ func (x *PeopleGroupRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeopleGroupRef.ProtoReflect.Descriptor instead.
 func (*PeopleGroupRef) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{214}
+	return file_agent_agent_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *PeopleGroupRef) GetKind() string {
@@ -17566,7 +17711,7 @@ type DescribeScopeReq struct {
 
 func (x *DescribeScopeReq) Reset() {
 	*x = DescribeScopeReq{}
-	mi := &file_agent_agent_proto_msgTypes[215]
+	mi := &file_agent_agent_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17578,7 +17723,7 @@ func (x *DescribeScopeReq) String() string {
 func (*DescribeScopeReq) ProtoMessage() {}
 
 func (x *DescribeScopeReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[215]
+	mi := &file_agent_agent_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17591,7 +17736,7 @@ func (x *DescribeScopeReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeScopeReq.ProtoReflect.Descriptor instead.
 func (*DescribeScopeReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{215}
+	return file_agent_agent_proto_rawDescGZIP(), []int{217}
 }
 
 func (x *DescribeScopeReq) GetDepartmentIDs() []string {
@@ -17624,7 +17769,7 @@ type DescribeScopeResp struct {
 
 func (x *DescribeScopeResp) Reset() {
 	*x = DescribeScopeResp{}
-	mi := &file_agent_agent_proto_msgTypes[216]
+	mi := &file_agent_agent_proto_msgTypes[218]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17636,7 +17781,7 @@ func (x *DescribeScopeResp) String() string {
 func (*DescribeScopeResp) ProtoMessage() {}
 
 func (x *DescribeScopeResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[216]
+	mi := &file_agent_agent_proto_msgTypes[218]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17649,7 +17794,7 @@ func (x *DescribeScopeResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeScopeResp.ProtoReflect.Descriptor instead.
 func (*DescribeScopeResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{216}
+	return file_agent_agent_proto_rawDescGZIP(), []int{218}
 }
 
 func (x *DescribeScopeResp) GetNames() []*ScopeName {
@@ -17670,7 +17815,7 @@ type ScopeOptionsReq struct {
 
 func (x *ScopeOptionsReq) Reset() {
 	*x = ScopeOptionsReq{}
-	mi := &file_agent_agent_proto_msgTypes[217]
+	mi := &file_agent_agent_proto_msgTypes[219]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17682,7 +17827,7 @@ func (x *ScopeOptionsReq) String() string {
 func (*ScopeOptionsReq) ProtoMessage() {}
 
 func (x *ScopeOptionsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[217]
+	mi := &file_agent_agent_proto_msgTypes[219]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17695,7 +17840,7 @@ func (x *ScopeOptionsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeOptionsReq.ProtoReflect.Descriptor instead.
 func (*ScopeOptionsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{217}
+	return file_agent_agent_proto_rawDescGZIP(), []int{219}
 }
 
 func (x *ScopeOptionsReq) GetKeyword() string {
@@ -17722,7 +17867,7 @@ type ScopeOptionsResp struct {
 
 func (x *ScopeOptionsResp) Reset() {
 	*x = ScopeOptionsResp{}
-	mi := &file_agent_agent_proto_msgTypes[218]
+	mi := &file_agent_agent_proto_msgTypes[220]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17734,7 +17879,7 @@ func (x *ScopeOptionsResp) String() string {
 func (*ScopeOptionsResp) ProtoMessage() {}
 
 func (x *ScopeOptionsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[218]
+	mi := &file_agent_agent_proto_msgTypes[220]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17747,7 +17892,7 @@ func (x *ScopeOptionsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeOptionsResp.ProtoReflect.Descriptor instead.
 func (*ScopeOptionsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{218}
+	return file_agent_agent_proto_rawDescGZIP(), []int{220}
 }
 
 func (x *ScopeOptionsResp) GetTotal() int64 {
@@ -17773,7 +17918,7 @@ type AdminGetCompanySettingReq struct {
 
 func (x *AdminGetCompanySettingReq) Reset() {
 	*x = AdminGetCompanySettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[219]
+	mi := &file_agent_agent_proto_msgTypes[221]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17785,7 +17930,7 @@ func (x *AdminGetCompanySettingReq) String() string {
 func (*AdminGetCompanySettingReq) ProtoMessage() {}
 
 func (x *AdminGetCompanySettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[219]
+	mi := &file_agent_agent_proto_msgTypes[221]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17798,7 +17943,7 @@ func (x *AdminGetCompanySettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetCompanySettingReq.ProtoReflect.Descriptor instead.
 func (*AdminGetCompanySettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{219}
+	return file_agent_agent_proto_rawDescGZIP(), []int{221}
 }
 
 func (x *AdminGetCompanySettingReq) GetCompanyID() string {
@@ -17817,7 +17962,7 @@ type AdminGetCompanySettingResp struct {
 
 func (x *AdminGetCompanySettingResp) Reset() {
 	*x = AdminGetCompanySettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[220]
+	mi := &file_agent_agent_proto_msgTypes[222]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17829,7 +17974,7 @@ func (x *AdminGetCompanySettingResp) String() string {
 func (*AdminGetCompanySettingResp) ProtoMessage() {}
 
 func (x *AdminGetCompanySettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[220]
+	mi := &file_agent_agent_proto_msgTypes[222]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17842,7 +17987,7 @@ func (x *AdminGetCompanySettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetCompanySettingResp.ProtoReflect.Descriptor instead.
 func (*AdminGetCompanySettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{220}
+	return file_agent_agent_proto_rawDescGZIP(), []int{222}
 }
 
 func (x *AdminGetCompanySettingResp) GetSetting() *CompanySettingInfo {
@@ -17864,7 +18009,7 @@ type AdminSetCompanySettingReq struct {
 
 func (x *AdminSetCompanySettingReq) Reset() {
 	*x = AdminSetCompanySettingReq{}
-	mi := &file_agent_agent_proto_msgTypes[221]
+	mi := &file_agent_agent_proto_msgTypes[223]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17876,7 +18021,7 @@ func (x *AdminSetCompanySettingReq) String() string {
 func (*AdminSetCompanySettingReq) ProtoMessage() {}
 
 func (x *AdminSetCompanySettingReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[221]
+	mi := &file_agent_agent_proto_msgTypes[223]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17889,7 +18034,7 @@ func (x *AdminSetCompanySettingReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSetCompanySettingReq.ProtoReflect.Descriptor instead.
 func (*AdminSetCompanySettingReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{221}
+	return file_agent_agent_proto_rawDescGZIP(), []int{223}
 }
 
 func (x *AdminSetCompanySettingReq) GetCompanyID() string {
@@ -17928,7 +18073,7 @@ type AdminSetCompanySettingResp struct {
 
 func (x *AdminSetCompanySettingResp) Reset() {
 	*x = AdminSetCompanySettingResp{}
-	mi := &file_agent_agent_proto_msgTypes[222]
+	mi := &file_agent_agent_proto_msgTypes[224]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17940,7 +18085,7 @@ func (x *AdminSetCompanySettingResp) String() string {
 func (*AdminSetCompanySettingResp) ProtoMessage() {}
 
 func (x *AdminSetCompanySettingResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[222]
+	mi := &file_agent_agent_proto_msgTypes[224]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17953,7 +18098,7 @@ func (x *AdminSetCompanySettingResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSetCompanySettingResp.ProtoReflect.Descriptor instead.
 func (*AdminSetCompanySettingResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{222}
+	return file_agent_agent_proto_rawDescGZIP(), []int{224}
 }
 
 type AdminListCompanySettingsReq struct {
@@ -17965,7 +18110,7 @@ type AdminListCompanySettingsReq struct {
 
 func (x *AdminListCompanySettingsReq) Reset() {
 	*x = AdminListCompanySettingsReq{}
-	mi := &file_agent_agent_proto_msgTypes[223]
+	mi := &file_agent_agent_proto_msgTypes[225]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17977,7 +18122,7 @@ func (x *AdminListCompanySettingsReq) String() string {
 func (*AdminListCompanySettingsReq) ProtoMessage() {}
 
 func (x *AdminListCompanySettingsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[223]
+	mi := &file_agent_agent_proto_msgTypes[225]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17990,7 +18135,7 @@ func (x *AdminListCompanySettingsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCompanySettingsReq.ProtoReflect.Descriptor instead.
 func (*AdminListCompanySettingsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{223}
+	return file_agent_agent_proto_rawDescGZIP(), []int{225}
 }
 
 func (x *AdminListCompanySettingsReq) GetPagination() *sdkws.RequestPagination {
@@ -18010,7 +18155,7 @@ type AdminListCompanySettingsResp struct {
 
 func (x *AdminListCompanySettingsResp) Reset() {
 	*x = AdminListCompanySettingsResp{}
-	mi := &file_agent_agent_proto_msgTypes[224]
+	mi := &file_agent_agent_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18022,7 +18167,7 @@ func (x *AdminListCompanySettingsResp) String() string {
 func (*AdminListCompanySettingsResp) ProtoMessage() {}
 
 func (x *AdminListCompanySettingsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[224]
+	mi := &file_agent_agent_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18035,7 +18180,7 @@ func (x *AdminListCompanySettingsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCompanySettingsResp.ProtoReflect.Descriptor instead.
 func (*AdminListCompanySettingsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{224}
+	return file_agent_agent_proto_rawDescGZIP(), []int{226}
 }
 
 func (x *AdminListCompanySettingsResp) GetTotal() int64 {
@@ -18064,7 +18209,7 @@ type AdminListCapabilitiesReq struct {
 
 func (x *AdminListCapabilitiesReq) Reset() {
 	*x = AdminListCapabilitiesReq{}
-	mi := &file_agent_agent_proto_msgTypes[225]
+	mi := &file_agent_agent_proto_msgTypes[227]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18076,7 +18221,7 @@ func (x *AdminListCapabilitiesReq) String() string {
 func (*AdminListCapabilitiesReq) ProtoMessage() {}
 
 func (x *AdminListCapabilitiesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[225]
+	mi := &file_agent_agent_proto_msgTypes[227]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18089,7 +18234,7 @@ func (x *AdminListCapabilitiesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCapabilitiesReq.ProtoReflect.Descriptor instead.
 func (*AdminListCapabilitiesReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{225}
+	return file_agent_agent_proto_rawDescGZIP(), []int{227}
 }
 
 func (x *AdminListCapabilitiesReq) GetType() CapabilityType {
@@ -18123,7 +18268,7 @@ type AdminListCapabilitiesResp struct {
 
 func (x *AdminListCapabilitiesResp) Reset() {
 	*x = AdminListCapabilitiesResp{}
-	mi := &file_agent_agent_proto_msgTypes[226]
+	mi := &file_agent_agent_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18135,7 +18280,7 @@ func (x *AdminListCapabilitiesResp) String() string {
 func (*AdminListCapabilitiesResp) ProtoMessage() {}
 
 func (x *AdminListCapabilitiesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[226]
+	mi := &file_agent_agent_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18148,7 +18293,7 @@ func (x *AdminListCapabilitiesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCapabilitiesResp.ProtoReflect.Descriptor instead.
 func (*AdminListCapabilitiesResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{226}
+	return file_agent_agent_proto_rawDescGZIP(), []int{228}
 }
 
 func (x *AdminListCapabilitiesResp) GetTotal() int64 {
@@ -18176,7 +18321,7 @@ type AdminListTemplatesReq struct {
 
 func (x *AdminListTemplatesReq) Reset() {
 	*x = AdminListTemplatesReq{}
-	mi := &file_agent_agent_proto_msgTypes[227]
+	mi := &file_agent_agent_proto_msgTypes[229]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18188,7 +18333,7 @@ func (x *AdminListTemplatesReq) String() string {
 func (*AdminListTemplatesReq) ProtoMessage() {}
 
 func (x *AdminListTemplatesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[227]
+	mi := &file_agent_agent_proto_msgTypes[229]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18201,7 +18346,7 @@ func (x *AdminListTemplatesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListTemplatesReq.ProtoReflect.Descriptor instead.
 func (*AdminListTemplatesReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{227}
+	return file_agent_agent_proto_rawDescGZIP(), []int{229}
 }
 
 func (x *AdminListTemplatesReq) GetCategory() TemplateCategory {
@@ -18235,7 +18380,7 @@ type AdminListTemplatesResp struct {
 
 func (x *AdminListTemplatesResp) Reset() {
 	*x = AdminListTemplatesResp{}
-	mi := &file_agent_agent_proto_msgTypes[228]
+	mi := &file_agent_agent_proto_msgTypes[230]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18247,7 +18392,7 @@ func (x *AdminListTemplatesResp) String() string {
 func (*AdminListTemplatesResp) ProtoMessage() {}
 
 func (x *AdminListTemplatesResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[228]
+	mi := &file_agent_agent_proto_msgTypes[230]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18260,7 +18405,7 @@ func (x *AdminListTemplatesResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListTemplatesResp.ProtoReflect.Descriptor instead.
 func (*AdminListTemplatesResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{228}
+	return file_agent_agent_proto_rawDescGZIP(), []int{230}
 }
 
 func (x *AdminListTemplatesResp) GetTotal() int64 {
@@ -18286,7 +18431,7 @@ type AdminSaveTemplateReq struct {
 
 func (x *AdminSaveTemplateReq) Reset() {
 	*x = AdminSaveTemplateReq{}
-	mi := &file_agent_agent_proto_msgTypes[229]
+	mi := &file_agent_agent_proto_msgTypes[231]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18298,7 +18443,7 @@ func (x *AdminSaveTemplateReq) String() string {
 func (*AdminSaveTemplateReq) ProtoMessage() {}
 
 func (x *AdminSaveTemplateReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[229]
+	mi := &file_agent_agent_proto_msgTypes[231]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18311,7 +18456,7 @@ func (x *AdminSaveTemplateReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSaveTemplateReq.ProtoReflect.Descriptor instead.
 func (*AdminSaveTemplateReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{229}
+	return file_agent_agent_proto_rawDescGZIP(), []int{231}
 }
 
 func (x *AdminSaveTemplateReq) GetTemplate() *AgentTemplate {
@@ -18330,7 +18475,7 @@ type AdminSaveTemplateResp struct {
 
 func (x *AdminSaveTemplateResp) Reset() {
 	*x = AdminSaveTemplateResp{}
-	mi := &file_agent_agent_proto_msgTypes[230]
+	mi := &file_agent_agent_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18342,7 +18487,7 @@ func (x *AdminSaveTemplateResp) String() string {
 func (*AdminSaveTemplateResp) ProtoMessage() {}
 
 func (x *AdminSaveTemplateResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[230]
+	mi := &file_agent_agent_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18355,7 +18500,7 @@ func (x *AdminSaveTemplateResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSaveTemplateResp.ProtoReflect.Descriptor instead.
 func (*AdminSaveTemplateResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{230}
+	return file_agent_agent_proto_rawDescGZIP(), []int{232}
 }
 
 func (x *AdminSaveTemplateResp) GetTemplateID() string {
@@ -18374,7 +18519,7 @@ type AdminDeleteTemplateReq struct {
 
 func (x *AdminDeleteTemplateReq) Reset() {
 	*x = AdminDeleteTemplateReq{}
-	mi := &file_agent_agent_proto_msgTypes[231]
+	mi := &file_agent_agent_proto_msgTypes[233]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18386,7 +18531,7 @@ func (x *AdminDeleteTemplateReq) String() string {
 func (*AdminDeleteTemplateReq) ProtoMessage() {}
 
 func (x *AdminDeleteTemplateReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[231]
+	mi := &file_agent_agent_proto_msgTypes[233]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18399,7 +18544,7 @@ func (x *AdminDeleteTemplateReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteTemplateReq.ProtoReflect.Descriptor instead.
 func (*AdminDeleteTemplateReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{231}
+	return file_agent_agent_proto_rawDescGZIP(), []int{233}
 }
 
 func (x *AdminDeleteTemplateReq) GetTemplateID() string {
@@ -18417,7 +18562,7 @@ type AdminDeleteTemplateResp struct {
 
 func (x *AdminDeleteTemplateResp) Reset() {
 	*x = AdminDeleteTemplateResp{}
-	mi := &file_agent_agent_proto_msgTypes[232]
+	mi := &file_agent_agent_proto_msgTypes[234]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18429,7 +18574,7 @@ func (x *AdminDeleteTemplateResp) String() string {
 func (*AdminDeleteTemplateResp) ProtoMessage() {}
 
 func (x *AdminDeleteTemplateResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[232]
+	mi := &file_agent_agent_proto_msgTypes[234]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18442,7 +18587,7 @@ func (x *AdminDeleteTemplateResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteTemplateResp.ProtoReflect.Descriptor instead.
 func (*AdminDeleteTemplateResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{232}
+	return file_agent_agent_proto_rawDescGZIP(), []int{234}
 }
 
 type AdminListTagsReq struct {
@@ -18453,7 +18598,7 @@ type AdminListTagsReq struct {
 
 func (x *AdminListTagsReq) Reset() {
 	*x = AdminListTagsReq{}
-	mi := &file_agent_agent_proto_msgTypes[233]
+	mi := &file_agent_agent_proto_msgTypes[235]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18465,7 +18610,7 @@ func (x *AdminListTagsReq) String() string {
 func (*AdminListTagsReq) ProtoMessage() {}
 
 func (x *AdminListTagsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[233]
+	mi := &file_agent_agent_proto_msgTypes[235]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18478,7 +18623,7 @@ func (x *AdminListTagsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListTagsReq.ProtoReflect.Descriptor instead.
 func (*AdminListTagsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{233}
+	return file_agent_agent_proto_rawDescGZIP(), []int{235}
 }
 
 type AdminListTagsResp struct {
@@ -18490,7 +18635,7 @@ type AdminListTagsResp struct {
 
 func (x *AdminListTagsResp) Reset() {
 	*x = AdminListTagsResp{}
-	mi := &file_agent_agent_proto_msgTypes[234]
+	mi := &file_agent_agent_proto_msgTypes[236]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18502,7 +18647,7 @@ func (x *AdminListTagsResp) String() string {
 func (*AdminListTagsResp) ProtoMessage() {}
 
 func (x *AdminListTagsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[234]
+	mi := &file_agent_agent_proto_msgTypes[236]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18515,7 +18660,7 @@ func (x *AdminListTagsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListTagsResp.ProtoReflect.Descriptor instead.
 func (*AdminListTagsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{234}
+	return file_agent_agent_proto_rawDescGZIP(), []int{236}
 }
 
 func (x *AdminListTagsResp) GetTags() []*AgentTag {
@@ -18534,7 +18679,7 @@ type AdminSaveTagReq struct {
 
 func (x *AdminSaveTagReq) Reset() {
 	*x = AdminSaveTagReq{}
-	mi := &file_agent_agent_proto_msgTypes[235]
+	mi := &file_agent_agent_proto_msgTypes[237]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18546,7 +18691,7 @@ func (x *AdminSaveTagReq) String() string {
 func (*AdminSaveTagReq) ProtoMessage() {}
 
 func (x *AdminSaveTagReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[235]
+	mi := &file_agent_agent_proto_msgTypes[237]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18559,7 +18704,7 @@ func (x *AdminSaveTagReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSaveTagReq.ProtoReflect.Descriptor instead.
 func (*AdminSaveTagReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{235}
+	return file_agent_agent_proto_rawDescGZIP(), []int{237}
 }
 
 func (x *AdminSaveTagReq) GetTag() *AgentTag {
@@ -18578,7 +18723,7 @@ type AdminSaveTagResp struct {
 
 func (x *AdminSaveTagResp) Reset() {
 	*x = AdminSaveTagResp{}
-	mi := &file_agent_agent_proto_msgTypes[236]
+	mi := &file_agent_agent_proto_msgTypes[238]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18590,7 +18735,7 @@ func (x *AdminSaveTagResp) String() string {
 func (*AdminSaveTagResp) ProtoMessage() {}
 
 func (x *AdminSaveTagResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[236]
+	mi := &file_agent_agent_proto_msgTypes[238]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18603,7 +18748,7 @@ func (x *AdminSaveTagResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSaveTagResp.ProtoReflect.Descriptor instead.
 func (*AdminSaveTagResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{236}
+	return file_agent_agent_proto_rawDescGZIP(), []int{238}
 }
 
 func (x *AdminSaveTagResp) GetTagID() string {
@@ -18622,7 +18767,7 @@ type AdminDeleteTagReq struct {
 
 func (x *AdminDeleteTagReq) Reset() {
 	*x = AdminDeleteTagReq{}
-	mi := &file_agent_agent_proto_msgTypes[237]
+	mi := &file_agent_agent_proto_msgTypes[239]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18634,7 +18779,7 @@ func (x *AdminDeleteTagReq) String() string {
 func (*AdminDeleteTagReq) ProtoMessage() {}
 
 func (x *AdminDeleteTagReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[237]
+	mi := &file_agent_agent_proto_msgTypes[239]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18647,7 +18792,7 @@ func (x *AdminDeleteTagReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteTagReq.ProtoReflect.Descriptor instead.
 func (*AdminDeleteTagReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{237}
+	return file_agent_agent_proto_rawDescGZIP(), []int{239}
 }
 
 func (x *AdminDeleteTagReq) GetTagID() string {
@@ -18665,7 +18810,7 @@ type AdminDeleteTagResp struct {
 
 func (x *AdminDeleteTagResp) Reset() {
 	*x = AdminDeleteTagResp{}
-	mi := &file_agent_agent_proto_msgTypes[238]
+	mi := &file_agent_agent_proto_msgTypes[240]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18677,7 +18822,7 @@ func (x *AdminDeleteTagResp) String() string {
 func (*AdminDeleteTagResp) ProtoMessage() {}
 
 func (x *AdminDeleteTagResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[238]
+	mi := &file_agent_agent_proto_msgTypes[240]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18690,7 +18835,7 @@ func (x *AdminDeleteTagResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteTagResp.ProtoReflect.Descriptor instead.
 func (*AdminDeleteTagResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{238}
+	return file_agent_agent_proto_rawDescGZIP(), []int{240}
 }
 
 type AdminListAgentsReq struct {
@@ -18708,7 +18853,7 @@ type AdminListAgentsReq struct {
 
 func (x *AdminListAgentsReq) Reset() {
 	*x = AdminListAgentsReq{}
-	mi := &file_agent_agent_proto_msgTypes[239]
+	mi := &file_agent_agent_proto_msgTypes[241]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18720,7 +18865,7 @@ func (x *AdminListAgentsReq) String() string {
 func (*AdminListAgentsReq) ProtoMessage() {}
 
 func (x *AdminListAgentsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[239]
+	mi := &file_agent_agent_proto_msgTypes[241]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18733,7 +18878,7 @@ func (x *AdminListAgentsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListAgentsReq.ProtoReflect.Descriptor instead.
 func (*AdminListAgentsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{239}
+	return file_agent_agent_proto_rawDescGZIP(), []int{241}
 }
 
 func (x *AdminListAgentsReq) GetCompanyID() string {
@@ -18796,7 +18941,7 @@ type AdminListAgentsResp struct {
 
 func (x *AdminListAgentsResp) Reset() {
 	*x = AdminListAgentsResp{}
-	mi := &file_agent_agent_proto_msgTypes[240]
+	mi := &file_agent_agent_proto_msgTypes[242]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18808,7 +18953,7 @@ func (x *AdminListAgentsResp) String() string {
 func (*AdminListAgentsResp) ProtoMessage() {}
 
 func (x *AdminListAgentsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[240]
+	mi := &file_agent_agent_proto_msgTypes[242]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18821,7 +18966,7 @@ func (x *AdminListAgentsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListAgentsResp.ProtoReflect.Descriptor instead.
 func (*AdminListAgentsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{240}
+	return file_agent_agent_proto_rawDescGZIP(), []int{242}
 }
 
 func (x *AdminListAgentsResp) GetTotal() int64 {
@@ -18859,7 +19004,7 @@ type AgentStateCounts struct {
 
 func (x *AgentStateCounts) Reset() {
 	*x = AgentStateCounts{}
-	mi := &file_agent_agent_proto_msgTypes[241]
+	mi := &file_agent_agent_proto_msgTypes[243]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18871,7 +19016,7 @@ func (x *AgentStateCounts) String() string {
 func (*AgentStateCounts) ProtoMessage() {}
 
 func (x *AgentStateCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[241]
+	mi := &file_agent_agent_proto_msgTypes[243]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18884,7 +19029,7 @@ func (x *AgentStateCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentStateCounts.ProtoReflect.Descriptor instead.
 func (*AgentStateCounts) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{241}
+	return file_agent_agent_proto_rawDescGZIP(), []int{243}
 }
 
 func (x *AgentStateCounts) GetListed() int64 {
@@ -18928,7 +19073,7 @@ type AdminGetAgentConfigReq struct {
 
 func (x *AdminGetAgentConfigReq) Reset() {
 	*x = AdminGetAgentConfigReq{}
-	mi := &file_agent_agent_proto_msgTypes[242]
+	mi := &file_agent_agent_proto_msgTypes[244]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18940,7 +19085,7 @@ func (x *AdminGetAgentConfigReq) String() string {
 func (*AdminGetAgentConfigReq) ProtoMessage() {}
 
 func (x *AdminGetAgentConfigReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[242]
+	mi := &file_agent_agent_proto_msgTypes[244]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18953,7 +19098,7 @@ func (x *AdminGetAgentConfigReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetAgentConfigReq.ProtoReflect.Descriptor instead.
 func (*AdminGetAgentConfigReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{242}
+	return file_agent_agent_proto_rawDescGZIP(), []int{244}
 }
 
 func (x *AdminGetAgentConfigReq) GetAgentID() string {
@@ -18981,7 +19126,7 @@ type AdminGetAgentConfigResp struct {
 
 func (x *AdminGetAgentConfigResp) Reset() {
 	*x = AdminGetAgentConfigResp{}
-	mi := &file_agent_agent_proto_msgTypes[243]
+	mi := &file_agent_agent_proto_msgTypes[245]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18993,7 +19138,7 @@ func (x *AdminGetAgentConfigResp) String() string {
 func (*AdminGetAgentConfigResp) ProtoMessage() {}
 
 func (x *AdminGetAgentConfigResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[243]
+	mi := &file_agent_agent_proto_msgTypes[245]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19006,7 +19151,7 @@ func (x *AdminGetAgentConfigResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetAgentConfigResp.ProtoReflect.Descriptor instead.
 func (*AdminGetAgentConfigResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{243}
+	return file_agent_agent_proto_rawDescGZIP(), []int{245}
 }
 
 func (x *AdminGetAgentConfigResp) GetAgent() *AgentInfo {
@@ -19094,7 +19239,7 @@ type AdminSetAgentMemberReq struct {
 
 func (x *AdminSetAgentMemberReq) Reset() {
 	*x = AdminSetAgentMemberReq{}
-	mi := &file_agent_agent_proto_msgTypes[244]
+	mi := &file_agent_agent_proto_msgTypes[246]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19106,7 +19251,7 @@ func (x *AdminSetAgentMemberReq) String() string {
 func (*AdminSetAgentMemberReq) ProtoMessage() {}
 
 func (x *AdminSetAgentMemberReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[244]
+	mi := &file_agent_agent_proto_msgTypes[246]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19119,7 +19264,7 @@ func (x *AdminSetAgentMemberReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSetAgentMemberReq.ProtoReflect.Descriptor instead.
 func (*AdminSetAgentMemberReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{244}
+	return file_agent_agent_proto_rawDescGZIP(), []int{246}
 }
 
 func (x *AdminSetAgentMemberReq) GetAgentID() string {
@@ -19160,7 +19305,7 @@ type AdminSetAgentMemberResp struct {
 
 func (x *AdminSetAgentMemberResp) Reset() {
 	*x = AdminSetAgentMemberResp{}
-	mi := &file_agent_agent_proto_msgTypes[245]
+	mi := &file_agent_agent_proto_msgTypes[247]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19172,7 +19317,7 @@ func (x *AdminSetAgentMemberResp) String() string {
 func (*AdminSetAgentMemberResp) ProtoMessage() {}
 
 func (x *AdminSetAgentMemberResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[245]
+	mi := &file_agent_agent_proto_msgTypes[247]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19185,7 +19330,7 @@ func (x *AdminSetAgentMemberResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSetAgentMemberResp.ProtoReflect.Descriptor instead.
 func (*AdminSetAgentMemberResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{245}
+	return file_agent_agent_proto_rawDescGZIP(), []int{247}
 }
 
 func (x *AdminSetAgentMemberResp) GetMember() *AgentMember {
@@ -19214,7 +19359,7 @@ type AdminRemoveAgentMemberReq struct {
 
 func (x *AdminRemoveAgentMemberReq) Reset() {
 	*x = AdminRemoveAgentMemberReq{}
-	mi := &file_agent_agent_proto_msgTypes[246]
+	mi := &file_agent_agent_proto_msgTypes[248]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19226,7 +19371,7 @@ func (x *AdminRemoveAgentMemberReq) String() string {
 func (*AdminRemoveAgentMemberReq) ProtoMessage() {}
 
 func (x *AdminRemoveAgentMemberReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[246]
+	mi := &file_agent_agent_proto_msgTypes[248]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19239,7 +19384,7 @@ func (x *AdminRemoveAgentMemberReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRemoveAgentMemberReq.ProtoReflect.Descriptor instead.
 func (*AdminRemoveAgentMemberReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{246}
+	return file_agent_agent_proto_rawDescGZIP(), []int{248}
 }
 
 func (x *AdminRemoveAgentMemberReq) GetAgentID() string {
@@ -19272,7 +19417,7 @@ type AdminRemoveAgentMemberResp struct {
 
 func (x *AdminRemoveAgentMemberResp) Reset() {
 	*x = AdminRemoveAgentMemberResp{}
-	mi := &file_agent_agent_proto_msgTypes[247]
+	mi := &file_agent_agent_proto_msgTypes[249]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19284,7 +19429,7 @@ func (x *AdminRemoveAgentMemberResp) String() string {
 func (*AdminRemoveAgentMemberResp) ProtoMessage() {}
 
 func (x *AdminRemoveAgentMemberResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[247]
+	mi := &file_agent_agent_proto_msgTypes[249]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19297,7 +19442,7 @@ func (x *AdminRemoveAgentMemberResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRemoveAgentMemberResp.ProtoReflect.Descriptor instead.
 func (*AdminRemoveAgentMemberResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{247}
+	return file_agent_agent_proto_rawDescGZIP(), []int{249}
 }
 
 func (x *AdminRemoveAgentMemberResp) GetRemoved() bool {
@@ -19324,7 +19469,7 @@ type AdminUpdateAgentReq struct {
 
 func (x *AdminUpdateAgentReq) Reset() {
 	*x = AdminUpdateAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[248]
+	mi := &file_agent_agent_proto_msgTypes[250]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19336,7 +19481,7 @@ func (x *AdminUpdateAgentReq) String() string {
 func (*AdminUpdateAgentReq) ProtoMessage() {}
 
 func (x *AdminUpdateAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[248]
+	mi := &file_agent_agent_proto_msgTypes[250]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19349,7 +19494,7 @@ func (x *AdminUpdateAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUpdateAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminUpdateAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{248}
+	return file_agent_agent_proto_rawDescGZIP(), []int{250}
 }
 
 func (x *AdminUpdateAgentReq) GetAgentID() string {
@@ -19400,7 +19545,7 @@ type AdminUpdateAgentResp struct {
 
 func (x *AdminUpdateAgentResp) Reset() {
 	*x = AdminUpdateAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[249]
+	mi := &file_agent_agent_proto_msgTypes[251]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19412,7 +19557,7 @@ func (x *AdminUpdateAgentResp) String() string {
 func (*AdminUpdateAgentResp) ProtoMessage() {}
 
 func (x *AdminUpdateAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[249]
+	mi := &file_agent_agent_proto_msgTypes[251]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19425,7 +19570,7 @@ func (x *AdminUpdateAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUpdateAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminUpdateAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{249}
+	return file_agent_agent_proto_rawDescGZIP(), []int{251}
 }
 
 func (x *AdminUpdateAgentResp) GetPassed() bool {
@@ -19474,7 +19619,7 @@ type AdminDisableAgentReq struct {
 
 func (x *AdminDisableAgentReq) Reset() {
 	*x = AdminDisableAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[250]
+	mi := &file_agent_agent_proto_msgTypes[252]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19486,7 +19631,7 @@ func (x *AdminDisableAgentReq) String() string {
 func (*AdminDisableAgentReq) ProtoMessage() {}
 
 func (x *AdminDisableAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[250]
+	mi := &file_agent_agent_proto_msgTypes[252]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19499,7 +19644,7 @@ func (x *AdminDisableAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDisableAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminDisableAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{250}
+	return file_agent_agent_proto_rawDescGZIP(), []int{252}
 }
 
 func (x *AdminDisableAgentReq) GetAgentID() string {
@@ -19526,7 +19671,7 @@ type AdminDisableAgentResp struct {
 
 func (x *AdminDisableAgentResp) Reset() {
 	*x = AdminDisableAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[251]
+	mi := &file_agent_agent_proto_msgTypes[253]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19538,7 +19683,7 @@ func (x *AdminDisableAgentResp) String() string {
 func (*AdminDisableAgentResp) ProtoMessage() {}
 
 func (x *AdminDisableAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[251]
+	mi := &file_agent_agent_proto_msgTypes[253]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19551,7 +19696,7 @@ func (x *AdminDisableAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDisableAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminDisableAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{251}
+	return file_agent_agent_proto_rawDescGZIP(), []int{253}
 }
 
 func (x *AdminDisableAgentResp) GetNote() string {
@@ -19578,7 +19723,7 @@ type AdminEnableAgentReq struct {
 
 func (x *AdminEnableAgentReq) Reset() {
 	*x = AdminEnableAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[252]
+	mi := &file_agent_agent_proto_msgTypes[254]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19590,7 +19735,7 @@ func (x *AdminEnableAgentReq) String() string {
 func (*AdminEnableAgentReq) ProtoMessage() {}
 
 func (x *AdminEnableAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[252]
+	mi := &file_agent_agent_proto_msgTypes[254]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19603,7 +19748,7 @@ func (x *AdminEnableAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminEnableAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminEnableAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{252}
+	return file_agent_agent_proto_rawDescGZIP(), []int{254}
 }
 
 func (x *AdminEnableAgentReq) GetAgentID() string {
@@ -19623,7 +19768,7 @@ type AdminEnableAgentResp struct {
 
 func (x *AdminEnableAgentResp) Reset() {
 	*x = AdminEnableAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[253]
+	mi := &file_agent_agent_proto_msgTypes[255]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19635,7 +19780,7 @@ func (x *AdminEnableAgentResp) String() string {
 func (*AdminEnableAgentResp) ProtoMessage() {}
 
 func (x *AdminEnableAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[253]
+	mi := &file_agent_agent_proto_msgTypes[255]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19648,7 +19793,7 @@ func (x *AdminEnableAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminEnableAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminEnableAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{253}
+	return file_agent_agent_proto_rawDescGZIP(), []int{255}
 }
 
 func (x *AdminEnableAgentResp) GetCleared() bool {
@@ -19676,7 +19821,7 @@ type AdminDelistAgentReq struct {
 
 func (x *AdminDelistAgentReq) Reset() {
 	*x = AdminDelistAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[254]
+	mi := &file_agent_agent_proto_msgTypes[256]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19688,7 +19833,7 @@ func (x *AdminDelistAgentReq) String() string {
 func (*AdminDelistAgentReq) ProtoMessage() {}
 
 func (x *AdminDelistAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[254]
+	mi := &file_agent_agent_proto_msgTypes[256]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19701,7 +19846,7 @@ func (x *AdminDelistAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDelistAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminDelistAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{254}
+	return file_agent_agent_proto_rawDescGZIP(), []int{256}
 }
 
 func (x *AdminDelistAgentReq) GetAgentID() string {
@@ -19726,7 +19871,7 @@ type AdminDelistAgentResp struct {
 
 func (x *AdminDelistAgentResp) Reset() {
 	*x = AdminDelistAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[255]
+	mi := &file_agent_agent_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19738,7 +19883,7 @@ func (x *AdminDelistAgentResp) String() string {
 func (*AdminDelistAgentResp) ProtoMessage() {}
 
 func (x *AdminDelistAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[255]
+	mi := &file_agent_agent_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19751,7 +19896,7 @@ func (x *AdminDelistAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDelistAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminDelistAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{255}
+	return file_agent_agent_proto_rawDescGZIP(), []int{257}
 }
 
 // 重新上架：员工要是已下架
@@ -19764,7 +19909,7 @@ type AdminRelistAgentReq struct {
 
 func (x *AdminRelistAgentReq) Reset() {
 	*x = AdminRelistAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[256]
+	mi := &file_agent_agent_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19776,7 +19921,7 @@ func (x *AdminRelistAgentReq) String() string {
 func (*AdminRelistAgentReq) ProtoMessage() {}
 
 func (x *AdminRelistAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[256]
+	mi := &file_agent_agent_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19789,7 +19934,7 @@ func (x *AdminRelistAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRelistAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminRelistAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{256}
+	return file_agent_agent_proto_rawDescGZIP(), []int{258}
 }
 
 func (x *AdminRelistAgentReq) GetAgentID() string {
@@ -19807,7 +19952,7 @@ type AdminRelistAgentResp struct {
 
 func (x *AdminRelistAgentResp) Reset() {
 	*x = AdminRelistAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[257]
+	mi := &file_agent_agent_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19819,7 +19964,7 @@ func (x *AdminRelistAgentResp) String() string {
 func (*AdminRelistAgentResp) ProtoMessage() {}
 
 func (x *AdminRelistAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[257]
+	mi := &file_agent_agent_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19832,7 +19977,7 @@ func (x *AdminRelistAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRelistAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminRelistAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{257}
+	return file_agent_agent_proto_rawDescGZIP(), []int{259}
 }
 
 // 删除：没有在雇的实例才能删，否则 deleted 为 false，hireCount 是在雇人数
@@ -19846,7 +19991,7 @@ type AdminDeleteAgentReq struct {
 
 func (x *AdminDeleteAgentReq) Reset() {
 	*x = AdminDeleteAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[258]
+	mi := &file_agent_agent_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19858,7 +20003,7 @@ func (x *AdminDeleteAgentReq) String() string {
 func (*AdminDeleteAgentReq) ProtoMessage() {}
 
 func (x *AdminDeleteAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[258]
+	mi := &file_agent_agent_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19871,7 +20016,7 @@ func (x *AdminDeleteAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminDeleteAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{258}
+	return file_agent_agent_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *AdminDeleteAgentReq) GetAgentID() string {
@@ -19900,7 +20045,7 @@ type AdminDeleteAgentResp struct {
 
 func (x *AdminDeleteAgentResp) Reset() {
 	*x = AdminDeleteAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[259]
+	mi := &file_agent_agent_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19912,7 +20057,7 @@ func (x *AdminDeleteAgentResp) String() string {
 func (*AdminDeleteAgentResp) ProtoMessage() {}
 
 func (x *AdminDeleteAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[259]
+	mi := &file_agent_agent_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19925,7 +20070,7 @@ func (x *AdminDeleteAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminDeleteAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{259}
+	return file_agent_agent_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *AdminDeleteAgentResp) GetDeleted() bool {
@@ -19965,7 +20110,7 @@ type AdminRestoreAgentReq struct {
 
 func (x *AdminRestoreAgentReq) Reset() {
 	*x = AdminRestoreAgentReq{}
-	mi := &file_agent_agent_proto_msgTypes[260]
+	mi := &file_agent_agent_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19977,7 +20122,7 @@ func (x *AdminRestoreAgentReq) String() string {
 func (*AdminRestoreAgentReq) ProtoMessage() {}
 
 func (x *AdminRestoreAgentReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[260]
+	mi := &file_agent_agent_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19990,7 +20135,7 @@ func (x *AdminRestoreAgentReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRestoreAgentReq.ProtoReflect.Descriptor instead.
 func (*AdminRestoreAgentReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{260}
+	return file_agent_agent_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *AdminRestoreAgentReq) GetAgentID() string {
@@ -20009,7 +20154,7 @@ type AdminRestoreAgentResp struct {
 
 func (x *AdminRestoreAgentResp) Reset() {
 	*x = AdminRestoreAgentResp{}
-	mi := &file_agent_agent_proto_msgTypes[261]
+	mi := &file_agent_agent_proto_msgTypes[263]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20021,7 +20166,7 @@ func (x *AdminRestoreAgentResp) String() string {
 func (*AdminRestoreAgentResp) ProtoMessage() {}
 
 func (x *AdminRestoreAgentResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[261]
+	mi := &file_agent_agent_proto_msgTypes[263]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20034,7 +20179,7 @@ func (x *AdminRestoreAgentResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRestoreAgentResp.ProtoReflect.Descriptor instead.
 func (*AdminRestoreAgentResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{261}
+	return file_agent_agent_proto_rawDescGZIP(), []int{263}
 }
 
 func (x *AdminRestoreAgentResp) GetAgent() *AgentInfo {
@@ -20060,7 +20205,7 @@ type AuditFilter struct {
 
 func (x *AuditFilter) Reset() {
 	*x = AuditFilter{}
-	mi := &file_agent_agent_proto_msgTypes[262]
+	mi := &file_agent_agent_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20072,7 +20217,7 @@ func (x *AuditFilter) String() string {
 func (*AuditFilter) ProtoMessage() {}
 
 func (x *AuditFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[262]
+	mi := &file_agent_agent_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20085,7 +20230,7 @@ func (x *AuditFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditFilter.ProtoReflect.Descriptor instead.
 func (*AuditFilter) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{262}
+	return file_agent_agent_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *AuditFilter) GetCompanyID() string {
@@ -20154,7 +20299,7 @@ type AdminListAuditsReq struct {
 
 func (x *AdminListAuditsReq) Reset() {
 	*x = AdminListAuditsReq{}
-	mi := &file_agent_agent_proto_msgTypes[263]
+	mi := &file_agent_agent_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20166,7 +20311,7 @@ func (x *AdminListAuditsReq) String() string {
 func (*AdminListAuditsReq) ProtoMessage() {}
 
 func (x *AdminListAuditsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[263]
+	mi := &file_agent_agent_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20179,7 +20324,7 @@ func (x *AdminListAuditsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListAuditsReq.ProtoReflect.Descriptor instead.
 func (*AdminListAuditsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{263}
+	return file_agent_agent_proto_rawDescGZIP(), []int{265}
 }
 
 func (x *AdminListAuditsReq) GetFilter() *AuditFilter {
@@ -20206,7 +20351,7 @@ type AdminListAuditsResp struct {
 
 func (x *AdminListAuditsResp) Reset() {
 	*x = AdminListAuditsResp{}
-	mi := &file_agent_agent_proto_msgTypes[264]
+	mi := &file_agent_agent_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20218,7 +20363,7 @@ func (x *AdminListAuditsResp) String() string {
 func (*AdminListAuditsResp) ProtoMessage() {}
 
 func (x *AdminListAuditsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[264]
+	mi := &file_agent_agent_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20231,7 +20376,7 @@ func (x *AdminListAuditsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListAuditsResp.ProtoReflect.Descriptor instead.
 func (*AdminListAuditsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{264}
+	return file_agent_agent_proto_rawDescGZIP(), []int{266}
 }
 
 func (x *AdminListAuditsResp) GetTotal() int64 {
@@ -20258,7 +20403,7 @@ type AdminExportAuditsReq struct {
 
 func (x *AdminExportAuditsReq) Reset() {
 	*x = AdminExportAuditsReq{}
-	mi := &file_agent_agent_proto_msgTypes[265]
+	mi := &file_agent_agent_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20270,7 +20415,7 @@ func (x *AdminExportAuditsReq) String() string {
 func (*AdminExportAuditsReq) ProtoMessage() {}
 
 func (x *AdminExportAuditsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[265]
+	mi := &file_agent_agent_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20283,7 +20428,7 @@ func (x *AdminExportAuditsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminExportAuditsReq.ProtoReflect.Descriptor instead.
 func (*AdminExportAuditsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{265}
+	return file_agent_agent_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *AdminExportAuditsReq) GetFilter() *AuditFilter {
@@ -20303,7 +20448,7 @@ type AdminExportAuditsResp struct {
 
 func (x *AdminExportAuditsResp) Reset() {
 	*x = AdminExportAuditsResp{}
-	mi := &file_agent_agent_proto_msgTypes[266]
+	mi := &file_agent_agent_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20315,7 +20460,7 @@ func (x *AdminExportAuditsResp) String() string {
 func (*AdminExportAuditsResp) ProtoMessage() {}
 
 func (x *AdminExportAuditsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[266]
+	mi := &file_agent_agent_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20328,7 +20473,7 @@ func (x *AdminExportAuditsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminExportAuditsResp.ProtoReflect.Descriptor instead.
 func (*AdminExportAuditsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{266}
+	return file_agent_agent_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *AdminExportAuditsResp) GetLogs() []*AuditLog {
@@ -20357,7 +20502,7 @@ type AdminListReviewsReq struct {
 
 func (x *AdminListReviewsReq) Reset() {
 	*x = AdminListReviewsReq{}
-	mi := &file_agent_agent_proto_msgTypes[267]
+	mi := &file_agent_agent_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20369,7 +20514,7 @@ func (x *AdminListReviewsReq) String() string {
 func (*AdminListReviewsReq) ProtoMessage() {}
 
 func (x *AdminListReviewsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[267]
+	mi := &file_agent_agent_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20382,7 +20527,7 @@ func (x *AdminListReviewsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListReviewsReq.ProtoReflect.Descriptor instead.
 func (*AdminListReviewsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{267}
+	return file_agent_agent_proto_rawDescGZIP(), []int{269}
 }
 
 func (x *AdminListReviewsReq) GetStatuses() []ReviewStatus {
@@ -20417,7 +20562,7 @@ type AdminReviewItem struct {
 
 func (x *AdminReviewItem) Reset() {
 	*x = AdminReviewItem{}
-	mi := &file_agent_agent_proto_msgTypes[268]
+	mi := &file_agent_agent_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20429,7 +20574,7 @@ func (x *AdminReviewItem) String() string {
 func (*AdminReviewItem) ProtoMessage() {}
 
 func (x *AdminReviewItem) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[268]
+	mi := &file_agent_agent_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20442,7 +20587,7 @@ func (x *AdminReviewItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminReviewItem.ProtoReflect.Descriptor instead.
 func (*AdminReviewItem) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{268}
+	return file_agent_agent_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *AdminReviewItem) GetReview() *ReviewInfo {
@@ -20476,7 +20621,7 @@ type AdminListReviewsResp struct {
 
 func (x *AdminListReviewsResp) Reset() {
 	*x = AdminListReviewsResp{}
-	mi := &file_agent_agent_proto_msgTypes[269]
+	mi := &file_agent_agent_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20488,7 +20633,7 @@ func (x *AdminListReviewsResp) String() string {
 func (*AdminListReviewsResp) ProtoMessage() {}
 
 func (x *AdminListReviewsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[269]
+	mi := &file_agent_agent_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20501,7 +20646,7 @@ func (x *AdminListReviewsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListReviewsResp.ProtoReflect.Descriptor instead.
 func (*AdminListReviewsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{269}
+	return file_agent_agent_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *AdminListReviewsResp) GetTotal() int64 {
@@ -20528,7 +20673,7 @@ type AdminGetReviewReq struct {
 
 func (x *AdminGetReviewReq) Reset() {
 	*x = AdminGetReviewReq{}
-	mi := &file_agent_agent_proto_msgTypes[270]
+	mi := &file_agent_agent_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20540,7 +20685,7 @@ func (x *AdminGetReviewReq) String() string {
 func (*AdminGetReviewReq) ProtoMessage() {}
 
 func (x *AdminGetReviewReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[270]
+	mi := &file_agent_agent_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20553,7 +20698,7 @@ func (x *AdminGetReviewReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetReviewReq.ProtoReflect.Descriptor instead.
 func (*AdminGetReviewReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{270}
+	return file_agent_agent_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *AdminGetReviewReq) GetReviewID() string {
@@ -20575,7 +20720,7 @@ type AdminGetReviewResp struct {
 
 func (x *AdminGetReviewResp) Reset() {
 	*x = AdminGetReviewResp{}
-	mi := &file_agent_agent_proto_msgTypes[271]
+	mi := &file_agent_agent_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20587,7 +20732,7 @@ func (x *AdminGetReviewResp) String() string {
 func (*AdminGetReviewResp) ProtoMessage() {}
 
 func (x *AdminGetReviewResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[271]
+	mi := &file_agent_agent_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20600,7 +20745,7 @@ func (x *AdminGetReviewResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetReviewResp.ProtoReflect.Descriptor instead.
 func (*AdminGetReviewResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{271}
+	return file_agent_agent_proto_rawDescGZIP(), []int{273}
 }
 
 func (x *AdminGetReviewResp) GetDetail() *GetReviewResp {
@@ -20644,7 +20789,7 @@ type AdminDecideReviewReq struct {
 
 func (x *AdminDecideReviewReq) Reset() {
 	*x = AdminDecideReviewReq{}
-	mi := &file_agent_agent_proto_msgTypes[272]
+	mi := &file_agent_agent_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20656,7 +20801,7 @@ func (x *AdminDecideReviewReq) String() string {
 func (*AdminDecideReviewReq) ProtoMessage() {}
 
 func (x *AdminDecideReviewReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[272]
+	mi := &file_agent_agent_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20669,7 +20814,7 @@ func (x *AdminDecideReviewReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDecideReviewReq.ProtoReflect.Descriptor instead.
 func (*AdminDecideReviewReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{272}
+	return file_agent_agent_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *AdminDecideReviewReq) GetReviewID() string {
@@ -20702,7 +20847,7 @@ type AdminDecideReviewResp struct {
 
 func (x *AdminDecideReviewResp) Reset() {
 	*x = AdminDecideReviewResp{}
-	mi := &file_agent_agent_proto_msgTypes[273]
+	mi := &file_agent_agent_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20714,7 +20859,7 @@ func (x *AdminDecideReviewResp) String() string {
 func (*AdminDecideReviewResp) ProtoMessage() {}
 
 func (x *AdminDecideReviewResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[273]
+	mi := &file_agent_agent_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20727,7 +20872,7 @@ func (x *AdminDecideReviewResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDecideReviewResp.ProtoReflect.Descriptor instead.
 func (*AdminDecideReviewResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{273}
+	return file_agent_agent_proto_rawDescGZIP(), []int{275}
 }
 
 func (x *AdminDecideReviewResp) GetReview() *ReviewInfo {
@@ -20753,7 +20898,7 @@ type AdminScopeOptionsReq struct {
 
 func (x *AdminScopeOptionsReq) Reset() {
 	*x = AdminScopeOptionsReq{}
-	mi := &file_agent_agent_proto_msgTypes[274]
+	mi := &file_agent_agent_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20765,7 +20910,7 @@ func (x *AdminScopeOptionsReq) String() string {
 func (*AdminScopeOptionsReq) ProtoMessage() {}
 
 func (x *AdminScopeOptionsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[274]
+	mi := &file_agent_agent_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20778,7 +20923,7 @@ func (x *AdminScopeOptionsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminScopeOptionsReq.ProtoReflect.Descriptor instead.
 func (*AdminScopeOptionsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{274}
+	return file_agent_agent_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *AdminScopeOptionsReq) GetType() ScopeItemType {
@@ -20826,7 +20971,7 @@ type AdminScopeOptionsResp struct {
 
 func (x *AdminScopeOptionsResp) Reset() {
 	*x = AdminScopeOptionsResp{}
-	mi := &file_agent_agent_proto_msgTypes[275]
+	mi := &file_agent_agent_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20838,7 +20983,7 @@ func (x *AdminScopeOptionsResp) String() string {
 func (*AdminScopeOptionsResp) ProtoMessage() {}
 
 func (x *AdminScopeOptionsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[275]
+	mi := &file_agent_agent_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20851,7 +20996,7 @@ func (x *AdminScopeOptionsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminScopeOptionsResp.ProtoReflect.Descriptor instead.
 func (*AdminScopeOptionsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{275}
+	return file_agent_agent_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *AdminScopeOptionsResp) GetTotal() int64 {
@@ -20881,7 +21026,7 @@ type AdminDescribeScopeReq struct {
 
 func (x *AdminDescribeScopeReq) Reset() {
 	*x = AdminDescribeScopeReq{}
-	mi := &file_agent_agent_proto_msgTypes[276]
+	mi := &file_agent_agent_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20893,7 +21038,7 @@ func (x *AdminDescribeScopeReq) String() string {
 func (*AdminDescribeScopeReq) ProtoMessage() {}
 
 func (x *AdminDescribeScopeReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[276]
+	mi := &file_agent_agent_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20906,7 +21051,7 @@ func (x *AdminDescribeScopeReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDescribeScopeReq.ProtoReflect.Descriptor instead.
 func (*AdminDescribeScopeReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{276}
+	return file_agent_agent_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *AdminDescribeScopeReq) GetDepartmentIDs() []string {
@@ -20946,7 +21091,7 @@ type AdminDescribeScopeResp struct {
 
 func (x *AdminDescribeScopeResp) Reset() {
 	*x = AdminDescribeScopeResp{}
-	mi := &file_agent_agent_proto_msgTypes[277]
+	mi := &file_agent_agent_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20958,7 +21103,7 @@ func (x *AdminDescribeScopeResp) String() string {
 func (*AdminDescribeScopeResp) ProtoMessage() {}
 
 func (x *AdminDescribeScopeResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[277]
+	mi := &file_agent_agent_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20971,7 +21116,7 @@ func (x *AdminDescribeScopeResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDescribeScopeResp.ProtoReflect.Descriptor instead.
 func (*AdminDescribeScopeResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{277}
+	return file_agent_agent_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *AdminDescribeScopeResp) GetNames() []*ScopeName {
@@ -20991,7 +21136,7 @@ type AdminListPeopleGroupsReq struct {
 
 func (x *AdminListPeopleGroupsReq) Reset() {
 	*x = AdminListPeopleGroupsReq{}
-	mi := &file_agent_agent_proto_msgTypes[278]
+	mi := &file_agent_agent_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21003,7 +21148,7 @@ func (x *AdminListPeopleGroupsReq) String() string {
 func (*AdminListPeopleGroupsReq) ProtoMessage() {}
 
 func (x *AdminListPeopleGroupsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[278]
+	mi := &file_agent_agent_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21016,7 +21161,7 @@ func (x *AdminListPeopleGroupsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListPeopleGroupsReq.ProtoReflect.Descriptor instead.
 func (*AdminListPeopleGroupsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{278}
+	return file_agent_agent_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *AdminListPeopleGroupsReq) GetKeyword() string {
@@ -21043,7 +21188,7 @@ type AdminListPeopleGroupsResp struct {
 
 func (x *AdminListPeopleGroupsResp) Reset() {
 	*x = AdminListPeopleGroupsResp{}
-	mi := &file_agent_agent_proto_msgTypes[279]
+	mi := &file_agent_agent_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21055,7 +21200,7 @@ func (x *AdminListPeopleGroupsResp) String() string {
 func (*AdminListPeopleGroupsResp) ProtoMessage() {}
 
 func (x *AdminListPeopleGroupsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[279]
+	mi := &file_agent_agent_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21068,7 +21213,7 @@ func (x *AdminListPeopleGroupsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListPeopleGroupsResp.ProtoReflect.Descriptor instead.
 func (*AdminListPeopleGroupsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{279}
+	return file_agent_agent_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *AdminListPeopleGroupsResp) GetTotal() int64 {
@@ -21094,7 +21239,7 @@ type AdminGetPeopleGroupReq struct {
 
 func (x *AdminGetPeopleGroupReq) Reset() {
 	*x = AdminGetPeopleGroupReq{}
-	mi := &file_agent_agent_proto_msgTypes[280]
+	mi := &file_agent_agent_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21106,7 +21251,7 @@ func (x *AdminGetPeopleGroupReq) String() string {
 func (*AdminGetPeopleGroupReq) ProtoMessage() {}
 
 func (x *AdminGetPeopleGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[280]
+	mi := &file_agent_agent_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21119,7 +21264,7 @@ func (x *AdminGetPeopleGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetPeopleGroupReq.ProtoReflect.Descriptor instead.
 func (*AdminGetPeopleGroupReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{280}
+	return file_agent_agent_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *AdminGetPeopleGroupReq) GetGroupID() string {
@@ -21138,7 +21283,7 @@ type AdminGetPeopleGroupResp struct {
 
 func (x *AdminGetPeopleGroupResp) Reset() {
 	*x = AdminGetPeopleGroupResp{}
-	mi := &file_agent_agent_proto_msgTypes[281]
+	mi := &file_agent_agent_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21150,7 +21295,7 @@ func (x *AdminGetPeopleGroupResp) String() string {
 func (*AdminGetPeopleGroupResp) ProtoMessage() {}
 
 func (x *AdminGetPeopleGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[281]
+	mi := &file_agent_agent_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21163,7 +21308,7 @@ func (x *AdminGetPeopleGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetPeopleGroupResp.ProtoReflect.Descriptor instead.
 func (*AdminGetPeopleGroupResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{281}
+	return file_agent_agent_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *AdminGetPeopleGroupResp) GetGroup() *PeopleGroup {
@@ -21185,7 +21330,7 @@ type AdminListPeopleGroupMembersReq struct {
 
 func (x *AdminListPeopleGroupMembersReq) Reset() {
 	*x = AdminListPeopleGroupMembersReq{}
-	mi := &file_agent_agent_proto_msgTypes[282]
+	mi := &file_agent_agent_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21197,7 +21342,7 @@ func (x *AdminListPeopleGroupMembersReq) String() string {
 func (*AdminListPeopleGroupMembersReq) ProtoMessage() {}
 
 func (x *AdminListPeopleGroupMembersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[282]
+	mi := &file_agent_agent_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21210,7 +21355,7 @@ func (x *AdminListPeopleGroupMembersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListPeopleGroupMembersReq.ProtoReflect.Descriptor instead.
 func (*AdminListPeopleGroupMembersReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{282}
+	return file_agent_agent_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *AdminListPeopleGroupMembersReq) GetGroupID() string {
@@ -21244,7 +21389,7 @@ type AdminListPeopleGroupMembersResp struct {
 
 func (x *AdminListPeopleGroupMembersResp) Reset() {
 	*x = AdminListPeopleGroupMembersResp{}
-	mi := &file_agent_agent_proto_msgTypes[283]
+	mi := &file_agent_agent_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21256,7 +21401,7 @@ func (x *AdminListPeopleGroupMembersResp) String() string {
 func (*AdminListPeopleGroupMembersResp) ProtoMessage() {}
 
 func (x *AdminListPeopleGroupMembersResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[283]
+	mi := &file_agent_agent_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21269,7 +21414,7 @@ func (x *AdminListPeopleGroupMembersResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListPeopleGroupMembersResp.ProtoReflect.Descriptor instead.
 func (*AdminListPeopleGroupMembersResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{283}
+	return file_agent_agent_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *AdminListPeopleGroupMembersResp) GetTotal() int64 {
@@ -21295,7 +21440,7 @@ type AdminListUserPeopleGroupsReq struct {
 
 func (x *AdminListUserPeopleGroupsReq) Reset() {
 	*x = AdminListUserPeopleGroupsReq{}
-	mi := &file_agent_agent_proto_msgTypes[284]
+	mi := &file_agent_agent_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21307,7 +21452,7 @@ func (x *AdminListUserPeopleGroupsReq) String() string {
 func (*AdminListUserPeopleGroupsReq) ProtoMessage() {}
 
 func (x *AdminListUserPeopleGroupsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[284]
+	mi := &file_agent_agent_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21320,7 +21465,7 @@ func (x *AdminListUserPeopleGroupsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListUserPeopleGroupsReq.ProtoReflect.Descriptor instead.
 func (*AdminListUserPeopleGroupsReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{284}
+	return file_agent_agent_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *AdminListUserPeopleGroupsReq) GetUserID() string {
@@ -21339,7 +21484,7 @@ type AdminListUserPeopleGroupsResp struct {
 
 func (x *AdminListUserPeopleGroupsResp) Reset() {
 	*x = AdminListUserPeopleGroupsResp{}
-	mi := &file_agent_agent_proto_msgTypes[285]
+	mi := &file_agent_agent_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21351,7 +21496,7 @@ func (x *AdminListUserPeopleGroupsResp) String() string {
 func (*AdminListUserPeopleGroupsResp) ProtoMessage() {}
 
 func (x *AdminListUserPeopleGroupsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[285]
+	mi := &file_agent_agent_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21364,7 +21509,7 @@ func (x *AdminListUserPeopleGroupsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListUserPeopleGroupsResp.ProtoReflect.Descriptor instead.
 func (*AdminListUserPeopleGroupsResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{285}
+	return file_agent_agent_proto_rawDescGZIP(), []int{287}
 }
 
 func (x *AdminListUserPeopleGroupsResp) GetGroups() []*UserPeopleGroup {
@@ -21384,7 +21529,7 @@ type AdminSavePeopleGroupReq struct {
 
 func (x *AdminSavePeopleGroupReq) Reset() {
 	*x = AdminSavePeopleGroupReq{}
-	mi := &file_agent_agent_proto_msgTypes[286]
+	mi := &file_agent_agent_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21396,7 +21541,7 @@ func (x *AdminSavePeopleGroupReq) String() string {
 func (*AdminSavePeopleGroupReq) ProtoMessage() {}
 
 func (x *AdminSavePeopleGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[286]
+	mi := &file_agent_agent_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21409,7 +21554,7 @@ func (x *AdminSavePeopleGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSavePeopleGroupReq.ProtoReflect.Descriptor instead.
 func (*AdminSavePeopleGroupReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{286}
+	return file_agent_agent_proto_rawDescGZIP(), []int{288}
 }
 
 func (x *AdminSavePeopleGroupReq) GetGroup() *PeopleGroup {
@@ -21429,7 +21574,7 @@ type AdminSavePeopleGroupResp struct {
 
 func (x *AdminSavePeopleGroupResp) Reset() {
 	*x = AdminSavePeopleGroupResp{}
-	mi := &file_agent_agent_proto_msgTypes[287]
+	mi := &file_agent_agent_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21441,7 +21586,7 @@ func (x *AdminSavePeopleGroupResp) String() string {
 func (*AdminSavePeopleGroupResp) ProtoMessage() {}
 
 func (x *AdminSavePeopleGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[287]
+	mi := &file_agent_agent_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21454,7 +21599,7 @@ func (x *AdminSavePeopleGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSavePeopleGroupResp.ProtoReflect.Descriptor instead.
 func (*AdminSavePeopleGroupResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{287}
+	return file_agent_agent_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *AdminSavePeopleGroupResp) GetGroupID() string {
@@ -21481,7 +21626,7 @@ type AdminDeletePeopleGroupReq struct {
 
 func (x *AdminDeletePeopleGroupReq) Reset() {
 	*x = AdminDeletePeopleGroupReq{}
-	mi := &file_agent_agent_proto_msgTypes[288]
+	mi := &file_agent_agent_proto_msgTypes[290]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21493,7 +21638,7 @@ func (x *AdminDeletePeopleGroupReq) String() string {
 func (*AdminDeletePeopleGroupReq) ProtoMessage() {}
 
 func (x *AdminDeletePeopleGroupReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[288]
+	mi := &file_agent_agent_proto_msgTypes[290]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21506,7 +21651,7 @@ func (x *AdminDeletePeopleGroupReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeletePeopleGroupReq.ProtoReflect.Descriptor instead.
 func (*AdminDeletePeopleGroupReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{288}
+	return file_agent_agent_proto_rawDescGZIP(), []int{290}
 }
 
 func (x *AdminDeletePeopleGroupReq) GetGroupID() string {
@@ -21526,7 +21671,7 @@ type AdminDeletePeopleGroupResp struct {
 
 func (x *AdminDeletePeopleGroupResp) Reset() {
 	*x = AdminDeletePeopleGroupResp{}
-	mi := &file_agent_agent_proto_msgTypes[289]
+	mi := &file_agent_agent_proto_msgTypes[291]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21538,7 +21683,7 @@ func (x *AdminDeletePeopleGroupResp) String() string {
 func (*AdminDeletePeopleGroupResp) ProtoMessage() {}
 
 func (x *AdminDeletePeopleGroupResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[289]
+	mi := &file_agent_agent_proto_msgTypes[291]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21551,7 +21696,7 @@ func (x *AdminDeletePeopleGroupResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeletePeopleGroupResp.ProtoReflect.Descriptor instead.
 func (*AdminDeletePeopleGroupResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{289}
+	return file_agent_agent_proto_rawDescGZIP(), []int{291}
 }
 
 func (x *AdminDeletePeopleGroupResp) GetDeleted() bool {
@@ -21579,7 +21724,7 @@ type AdminAddPeopleGroupUsersReq struct {
 
 func (x *AdminAddPeopleGroupUsersReq) Reset() {
 	*x = AdminAddPeopleGroupUsersReq{}
-	mi := &file_agent_agent_proto_msgTypes[290]
+	mi := &file_agent_agent_proto_msgTypes[292]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21591,7 +21736,7 @@ func (x *AdminAddPeopleGroupUsersReq) String() string {
 func (*AdminAddPeopleGroupUsersReq) ProtoMessage() {}
 
 func (x *AdminAddPeopleGroupUsersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[290]
+	mi := &file_agent_agent_proto_msgTypes[292]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21604,7 +21749,7 @@ func (x *AdminAddPeopleGroupUsersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminAddPeopleGroupUsersReq.ProtoReflect.Descriptor instead.
 func (*AdminAddPeopleGroupUsersReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{290}
+	return file_agent_agent_proto_rawDescGZIP(), []int{292}
 }
 
 func (x *AdminAddPeopleGroupUsersReq) GetGroupID() string {
@@ -21630,7 +21775,7 @@ type AdminAddPeopleGroupUsersResp struct {
 
 func (x *AdminAddPeopleGroupUsersResp) Reset() {
 	*x = AdminAddPeopleGroupUsersResp{}
-	mi := &file_agent_agent_proto_msgTypes[291]
+	mi := &file_agent_agent_proto_msgTypes[293]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21642,7 +21787,7 @@ func (x *AdminAddPeopleGroupUsersResp) String() string {
 func (*AdminAddPeopleGroupUsersResp) ProtoMessage() {}
 
 func (x *AdminAddPeopleGroupUsersResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[291]
+	mi := &file_agent_agent_proto_msgTypes[293]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21655,7 +21800,7 @@ func (x *AdminAddPeopleGroupUsersResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminAddPeopleGroupUsersResp.ProtoReflect.Descriptor instead.
 func (*AdminAddPeopleGroupUsersResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{291}
+	return file_agent_agent_proto_rawDescGZIP(), []int{293}
 }
 
 func (x *AdminAddPeopleGroupUsersResp) GetRevision() int64 {
@@ -21676,7 +21821,7 @@ type AdminRemovePeopleGroupUsersReq struct {
 
 func (x *AdminRemovePeopleGroupUsersReq) Reset() {
 	*x = AdminRemovePeopleGroupUsersReq{}
-	mi := &file_agent_agent_proto_msgTypes[292]
+	mi := &file_agent_agent_proto_msgTypes[294]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21688,7 +21833,7 @@ func (x *AdminRemovePeopleGroupUsersReq) String() string {
 func (*AdminRemovePeopleGroupUsersReq) ProtoMessage() {}
 
 func (x *AdminRemovePeopleGroupUsersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[292]
+	mi := &file_agent_agent_proto_msgTypes[294]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21701,7 +21846,7 @@ func (x *AdminRemovePeopleGroupUsersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRemovePeopleGroupUsersReq.ProtoReflect.Descriptor instead.
 func (*AdminRemovePeopleGroupUsersReq) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{292}
+	return file_agent_agent_proto_rawDescGZIP(), []int{294}
 }
 
 func (x *AdminRemovePeopleGroupUsersReq) GetGroupID() string {
@@ -21728,7 +21873,7 @@ type AdminRemovePeopleGroupUsersResp struct {
 
 func (x *AdminRemovePeopleGroupUsersResp) Reset() {
 	*x = AdminRemovePeopleGroupUsersResp{}
-	mi := &file_agent_agent_proto_msgTypes[293]
+	mi := &file_agent_agent_proto_msgTypes[295]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21740,7 +21885,7 @@ func (x *AdminRemovePeopleGroupUsersResp) String() string {
 func (*AdminRemovePeopleGroupUsersResp) ProtoMessage() {}
 
 func (x *AdminRemovePeopleGroupUsersResp) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_agent_proto_msgTypes[293]
+	mi := &file_agent_agent_proto_msgTypes[295]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21753,7 +21898,7 @@ func (x *AdminRemovePeopleGroupUsersResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRemovePeopleGroupUsersResp.ProtoReflect.Descriptor instead.
 func (*AdminRemovePeopleGroupUsersResp) Descriptor() ([]byte, []int) {
-	return file_agent_agent_proto_rawDescGZIP(), []int{293}
+	return file_agent_agent_proto_rawDescGZIP(), []int{295}
 }
 
 func (x *AdminRemovePeopleGroupUsersResp) GetRevision() int64 {
@@ -22738,13 +22883,14 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\bwaitTime\x18  \x01(\x03R\bwaitTime\x126\n" +
 	"\bwaitKind\x18! \x01(\x0e2\x1a.openim.agent.WorkWaitKindR\bwaitKind\x12 \n" +
 	"\vwaitMessage\x18\" \x01(\tR\vwaitMessage\x12\x12\n" +
-	"\x04chat\x18# \x01(\bR\x04chat\"f\n" +
+	"\x04chat\x18# \x01(\bR\x04chat\"\x82\x01\n" +
 	"\x0eWorkSupplement\x12\x1c\n" +
 	"\tmessageID\x18\x01 \x01(\tR\tmessageID\x12\x16\n" +
 	"\x06taskID\x18\x02 \x01(\tR\x06taskID\x12\x1e\n" +
 	"\n" +
 	"createTime\x18\x03 \x01(\x03R\n" +
-	"createTime\"\xb1\x01\n" +
+	"createTime\x12\x1a\n" +
+	"\babsorbed\x18\x04 \x01(\bR\babsorbed\"\xb1\x01\n" +
 	"\vGetWorksReq\x12\x18\n" +
 	"\aworkIDs\x18\x01 \x03(\tR\aworkIDs\x12\x18\n" +
 	"\ataskIDs\x18\x02 \x03(\tR\ataskIDs\x12&\n" +
@@ -22871,7 +23017,16 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x11SyncWorkByTaskReq\x12\x14\n" +
 	"\x05botID\x18\x01 \x01(\tR\x05botID\x12\x16\n" +
 	"\x06taskID\x18\x02 \x01(\tR\x06taskID\"\x14\n" +
-	"\x12SyncWorkByTaskResp\"\x80\x01\n" +
+	"\x12SyncWorkByTaskResp\"\x9b\x01\n" +
+	"\x13AbsorbSupplementReq\x12\x14\n" +
+	"\x05botID\x18\x01 \x01(\tR\x05botID\x12\x16\n" +
+	"\x06workID\x18\x02 \x01(\tR\x06workID\x12 \n" +
+	"\vsourceMsgID\x18\x03 \x01(\tR\vsourceMsgID\x12\x16\n" +
+	"\x06taskID\x18\x04 \x01(\tR\x06taskID\x12\x1c\n" +
+	"\ttokenHash\x18\x05 \x01(\tR\ttokenHash\"V\n" +
+	"\x14AbsorbSupplementResp\x12&\n" +
+	"\x04work\x18\x01 \x01(\v2\x12.openim.agent.WorkR\x04work\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x80\x01\n" +
 	"\x10EndGroupWorksReq\x12\x18\n" +
 	"\agroupID\x18\x01 \x01(\tR\agroupID\x12\x16\n" +
 	"\x06botIDs\x18\x02 \x03(\tR\x06botIDs\x12\x16\n" +
@@ -23680,7 +23835,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x0eHostConnection\x12\x1f\n" +
 	"\x1bHOST_CONNECTION_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19HOST_CONNECTION_CONNECTED\x10\x01\x12 \n" +
-	"\x1cHOST_CONNECTION_DISCONNECTED\x10\x022\x8eI\n" +
+	"\x1cHOST_CONNECTION_DISCONNECTED\x10\x022\xe9I\n" +
 	"\x05Agent\x12G\n" +
 	"\n" +
 	"getContext\x12\x1b.openim.agent.GetContextReq\x1a\x1c.openim.agent.GetContextResp\x12J\n" +
@@ -23756,7 +23911,8 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x10markInstanceRead\x12!.openim.agent.MarkInstanceReadReq\x1a\".openim.agent.MarkInstanceReadResp\x12D\n" +
 	"\tcheckWork\x12\x1a.openim.agent.CheckWorkReq\x1a\x1b.openim.agent.CheckWorkResp\x12S\n" +
 	"\x0etakeWorkByTask\x12\x1f.openim.agent.TakeWorkByTaskReq\x1a .openim.agent.TakeWorkByTaskResp\x12S\n" +
-	"\x0esyncWorkByTask\x12\x1f.openim.agent.SyncWorkByTaskReq\x1a .openim.agent.SyncWorkByTaskResp\x12P\n" +
+	"\x0esyncWorkByTask\x12\x1f.openim.agent.SyncWorkByTaskReq\x1a .openim.agent.SyncWorkByTaskResp\x12Y\n" +
+	"\x10absorbSupplement\x12!.openim.agent.AbsorbSupplementReq\x1a\".openim.agent.AbsorbSupplementResp\x12P\n" +
 	"\rendGroupWorks\x12\x1e.openim.agent.EndGroupWorksReq\x1a\x1f.openim.agent.EndGroupWorksResp\x12e\n" +
 	"\x14instancesJoinedGroup\x12%.openim.agent.InstancesJoinedGroupReq\x1a&.openim.agent.InstancesJoinedGroupResp\x12k\n" +
 	"\x16adminGetCompanySetting\x12'.openim.agent.AdminGetCompanySettingReq\x1a(.openim.agent.AdminGetCompanySettingResp\x12k\n" +
@@ -23809,7 +23965,7 @@ func file_agent_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 36)
-var file_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 296)
+var file_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 298)
 var file_agent_agent_proto_goTypes = []any{
 	(AgentKind)(0),                          // 0: openim.agent.AgentKind
 	(AgentExecutor)(0),                      // 1: openim.agent.AgentExecutor
@@ -24007,150 +24163,152 @@ var file_agent_agent_proto_goTypes = []any{
 	(*TakeWorkByTaskResp)(nil),              // 193: openim.agent.TakeWorkByTaskResp
 	(*SyncWorkByTaskReq)(nil),               // 194: openim.agent.SyncWorkByTaskReq
 	(*SyncWorkByTaskResp)(nil),              // 195: openim.agent.SyncWorkByTaskResp
-	(*EndGroupWorksReq)(nil),                // 196: openim.agent.EndGroupWorksReq
-	(*EndGroupWorksResp)(nil),               // 197: openim.agent.EndGroupWorksResp
-	(*InstancesJoinedGroupReq)(nil),         // 198: openim.agent.InstancesJoinedGroupReq
-	(*InstancesJoinedGroupResp)(nil),        // 199: openim.agent.InstancesJoinedGroupResp
-	(*WorkEvent)(nil),                       // 200: openim.agent.WorkEvent
-	(*ListWorkEventsReq)(nil),               // 201: openim.agent.ListWorkEventsReq
-	(*ListWorkEventsResp)(nil),              // 202: openim.agent.ListWorkEventsResp
-	(*FeedbackMessage)(nil),                 // 203: openim.agent.FeedbackMessage
-	(*Feedback)(nil),                        // 204: openim.agent.Feedback
-	(*SubmitFeedbackReq)(nil),               // 205: openim.agent.SubmitFeedbackReq
-	(*SubmitFeedbackResp)(nil),              // 206: openim.agent.SubmitFeedbackResp
-	(*ListFeedbackReq)(nil),                 // 207: openim.agent.ListFeedbackReq
-	(*ListFeedbackResp)(nil),                // 208: openim.agent.ListFeedbackResp
-	(*HandoffWorkReq)(nil),                  // 209: openim.agent.HandoffWorkReq
-	(*HandoffWorkResp)(nil),                 // 210: openim.agent.HandoffWorkResp
-	(*CreateSubWorkReq)(nil),                // 211: openim.agent.CreateSubWorkReq
-	(*CreateSubWorkResp)(nil),               // 212: openim.agent.CreateSubWorkResp
-	(*ClaimSubWorkReq)(nil),                 // 213: openim.agent.ClaimSubWorkReq
-	(*ClaimSubWorkResp)(nil),                // 214: openim.agent.ClaimSubWorkResp
-	(*ReportSubWorkReq)(nil),                // 215: openim.agent.ReportSubWorkReq
-	(*ReportSubWorkResp)(nil),               // 216: openim.agent.ReportSubWorkResp
-	(*PublishWorkReq)(nil),                  // 217: openim.agent.PublishWorkReq
-	(*PublishWorkResp)(nil),                 // 218: openim.agent.PublishWorkResp
-	(*GroupMemberSetting)(nil),              // 219: openim.agent.GroupMemberSetting
-	(*GroupSetting)(nil),                    // 220: openim.agent.GroupSetting
-	(*GetGroupSettingReq)(nil),              // 221: openim.agent.GetGroupSettingReq
-	(*GetGroupSettingResp)(nil),             // 222: openim.agent.GetGroupSettingResp
-	(*SetGroupSettingReq)(nil),              // 223: openim.agent.SetGroupSettingReq
-	(*SetGroupSettingResp)(nil),             // 224: openim.agent.SetGroupSettingResp
-	(*ListGroupAgentsReq)(nil),              // 225: openim.agent.ListGroupAgentsReq
-	(*GroupAgent)(nil),                      // 226: openim.agent.GroupAgent
-	(*ListGroupAgentsResp)(nil),             // 227: openim.agent.ListGroupAgentsResp
-	(*InstanceSetting)(nil),                 // 228: openim.agent.InstanceSetting
-	(*GetInstanceSettingReq)(nil),           // 229: openim.agent.GetInstanceSettingReq
-	(*GetInstanceSettingResp)(nil),          // 230: openim.agent.GetInstanceSettingResp
-	(*SetInstanceSettingReq)(nil),           // 231: openim.agent.SetInstanceSettingReq
-	(*SetInstanceSettingResp)(nil),          // 232: openim.agent.SetInstanceSettingResp
-	(*Memory)(nil),                          // 233: openim.agent.Memory
-	(*ListMemoriesReq)(nil),                 // 234: openim.agent.ListMemoriesReq
-	(*ListMemoriesResp)(nil),                // 235: openim.agent.ListMemoriesResp
-	(*SaveMemoryReq)(nil),                   // 236: openim.agent.SaveMemoryReq
-	(*SaveMemoryResp)(nil),                  // 237: openim.agent.SaveMemoryResp
-	(*UpdateMemoryReq)(nil),                 // 238: openim.agent.UpdateMemoryReq
-	(*UpdateMemoryResp)(nil),                // 239: openim.agent.UpdateMemoryResp
-	(*DeleteMemoriesReq)(nil),               // 240: openim.agent.DeleteMemoriesReq
-	(*DeleteMemoriesResp)(nil),              // 241: openim.agent.DeleteMemoriesResp
-	(*Scope)(nil),                           // 242: openim.agent.Scope
-	(*ScopeDepartment)(nil),                 // 243: openim.agent.ScopeDepartment
-	(*PeopleRule)(nil),                      // 244: openim.agent.PeopleRule
-	(*PeopleGroup)(nil),                     // 245: openim.agent.PeopleGroup
-	(*ScopeName)(nil),                       // 246: openim.agent.ScopeName
-	(*ScopeOption)(nil),                     // 247: openim.agent.ScopeOption
-	(*PeopleGroupMember)(nil),               // 248: openim.agent.PeopleGroupMember
-	(*UserPeopleGroup)(nil),                 // 249: openim.agent.UserPeopleGroup
-	(*PeopleGroupRef)(nil),                  // 250: openim.agent.PeopleGroupRef
-	(*DescribeScopeReq)(nil),                // 251: openim.agent.DescribeScopeReq
-	(*DescribeScopeResp)(nil),               // 252: openim.agent.DescribeScopeResp
-	(*ScopeOptionsReq)(nil),                 // 253: openim.agent.ScopeOptionsReq
-	(*ScopeOptionsResp)(nil),                // 254: openim.agent.ScopeOptionsResp
-	(*AdminGetCompanySettingReq)(nil),       // 255: openim.agent.AdminGetCompanySettingReq
-	(*AdminGetCompanySettingResp)(nil),      // 256: openim.agent.AdminGetCompanySettingResp
-	(*AdminSetCompanySettingReq)(nil),       // 257: openim.agent.AdminSetCompanySettingReq
-	(*AdminSetCompanySettingResp)(nil),      // 258: openim.agent.AdminSetCompanySettingResp
-	(*AdminListCompanySettingsReq)(nil),     // 259: openim.agent.AdminListCompanySettingsReq
-	(*AdminListCompanySettingsResp)(nil),    // 260: openim.agent.AdminListCompanySettingsResp
-	(*AdminListCapabilitiesReq)(nil),        // 261: openim.agent.AdminListCapabilitiesReq
-	(*AdminListCapabilitiesResp)(nil),       // 262: openim.agent.AdminListCapabilitiesResp
-	(*AdminListTemplatesReq)(nil),           // 263: openim.agent.AdminListTemplatesReq
-	(*AdminListTemplatesResp)(nil),          // 264: openim.agent.AdminListTemplatesResp
-	(*AdminSaveTemplateReq)(nil),            // 265: openim.agent.AdminSaveTemplateReq
-	(*AdminSaveTemplateResp)(nil),           // 266: openim.agent.AdminSaveTemplateResp
-	(*AdminDeleteTemplateReq)(nil),          // 267: openim.agent.AdminDeleteTemplateReq
-	(*AdminDeleteTemplateResp)(nil),         // 268: openim.agent.AdminDeleteTemplateResp
-	(*AdminListTagsReq)(nil),                // 269: openim.agent.AdminListTagsReq
-	(*AdminListTagsResp)(nil),               // 270: openim.agent.AdminListTagsResp
-	(*AdminSaveTagReq)(nil),                 // 271: openim.agent.AdminSaveTagReq
-	(*AdminSaveTagResp)(nil),                // 272: openim.agent.AdminSaveTagResp
-	(*AdminDeleteTagReq)(nil),               // 273: openim.agent.AdminDeleteTagReq
-	(*AdminDeleteTagResp)(nil),              // 274: openim.agent.AdminDeleteTagResp
-	(*AdminListAgentsReq)(nil),              // 275: openim.agent.AdminListAgentsReq
-	(*AdminListAgentsResp)(nil),             // 276: openim.agent.AdminListAgentsResp
-	(*AgentStateCounts)(nil),                // 277: openim.agent.AgentStateCounts
-	(*AdminGetAgentConfigReq)(nil),          // 278: openim.agent.AdminGetAgentConfigReq
-	(*AdminGetAgentConfigResp)(nil),         // 279: openim.agent.AdminGetAgentConfigResp
-	(*AdminSetAgentMemberReq)(nil),          // 280: openim.agent.AdminSetAgentMemberReq
-	(*AdminSetAgentMemberResp)(nil),         // 281: openim.agent.AdminSetAgentMemberResp
-	(*AdminRemoveAgentMemberReq)(nil),       // 282: openim.agent.AdminRemoveAgentMemberReq
-	(*AdminRemoveAgentMemberResp)(nil),      // 283: openim.agent.AdminRemoveAgentMemberResp
-	(*AdminUpdateAgentReq)(nil),             // 284: openim.agent.AdminUpdateAgentReq
-	(*AdminUpdateAgentResp)(nil),            // 285: openim.agent.AdminUpdateAgentResp
-	(*AdminDisableAgentReq)(nil),            // 286: openim.agent.AdminDisableAgentReq
-	(*AdminDisableAgentResp)(nil),           // 287: openim.agent.AdminDisableAgentResp
-	(*AdminEnableAgentReq)(nil),             // 288: openim.agent.AdminEnableAgentReq
-	(*AdminEnableAgentResp)(nil),            // 289: openim.agent.AdminEnableAgentResp
-	(*AdminDelistAgentReq)(nil),             // 290: openim.agent.AdminDelistAgentReq
-	(*AdminDelistAgentResp)(nil),            // 291: openim.agent.AdminDelistAgentResp
-	(*AdminRelistAgentReq)(nil),             // 292: openim.agent.AdminRelistAgentReq
-	(*AdminRelistAgentResp)(nil),            // 293: openim.agent.AdminRelistAgentResp
-	(*AdminDeleteAgentReq)(nil),             // 294: openim.agent.AdminDeleteAgentReq
-	(*AdminDeleteAgentResp)(nil),            // 295: openim.agent.AdminDeleteAgentResp
-	(*AdminRestoreAgentReq)(nil),            // 296: openim.agent.AdminRestoreAgentReq
-	(*AdminRestoreAgentResp)(nil),           // 297: openim.agent.AdminRestoreAgentResp
-	(*AuditFilter)(nil),                     // 298: openim.agent.AuditFilter
-	(*AdminListAuditsReq)(nil),              // 299: openim.agent.AdminListAuditsReq
-	(*AdminListAuditsResp)(nil),             // 300: openim.agent.AdminListAuditsResp
-	(*AdminExportAuditsReq)(nil),            // 301: openim.agent.AdminExportAuditsReq
-	(*AdminExportAuditsResp)(nil),           // 302: openim.agent.AdminExportAuditsResp
-	(*AdminListReviewsReq)(nil),             // 303: openim.agent.AdminListReviewsReq
-	(*AdminReviewItem)(nil),                 // 304: openim.agent.AdminReviewItem
-	(*AdminListReviewsResp)(nil),            // 305: openim.agent.AdminListReviewsResp
-	(*AdminGetReviewReq)(nil),               // 306: openim.agent.AdminGetReviewReq
-	(*AdminGetReviewResp)(nil),              // 307: openim.agent.AdminGetReviewResp
-	(*AdminDecideReviewReq)(nil),            // 308: openim.agent.AdminDecideReviewReq
-	(*AdminDecideReviewResp)(nil),           // 309: openim.agent.AdminDecideReviewResp
-	(*AdminScopeOptionsReq)(nil),            // 310: openim.agent.AdminScopeOptionsReq
-	(*AdminScopeOptionsResp)(nil),           // 311: openim.agent.AdminScopeOptionsResp
-	(*AdminDescribeScopeReq)(nil),           // 312: openim.agent.AdminDescribeScopeReq
-	(*AdminDescribeScopeResp)(nil),          // 313: openim.agent.AdminDescribeScopeResp
-	(*AdminListPeopleGroupsReq)(nil),        // 314: openim.agent.AdminListPeopleGroupsReq
-	(*AdminListPeopleGroupsResp)(nil),       // 315: openim.agent.AdminListPeopleGroupsResp
-	(*AdminGetPeopleGroupReq)(nil),          // 316: openim.agent.AdminGetPeopleGroupReq
-	(*AdminGetPeopleGroupResp)(nil),         // 317: openim.agent.AdminGetPeopleGroupResp
-	(*AdminListPeopleGroupMembersReq)(nil),  // 318: openim.agent.AdminListPeopleGroupMembersReq
-	(*AdminListPeopleGroupMembersResp)(nil), // 319: openim.agent.AdminListPeopleGroupMembersResp
-	(*AdminListUserPeopleGroupsReq)(nil),    // 320: openim.agent.AdminListUserPeopleGroupsReq
-	(*AdminListUserPeopleGroupsResp)(nil),   // 321: openim.agent.AdminListUserPeopleGroupsResp
-	(*AdminSavePeopleGroupReq)(nil),         // 322: openim.agent.AdminSavePeopleGroupReq
-	(*AdminSavePeopleGroupResp)(nil),        // 323: openim.agent.AdminSavePeopleGroupResp
-	(*AdminDeletePeopleGroupReq)(nil),       // 324: openim.agent.AdminDeletePeopleGroupReq
-	(*AdminDeletePeopleGroupResp)(nil),      // 325: openim.agent.AdminDeletePeopleGroupResp
-	(*AdminAddPeopleGroupUsersReq)(nil),     // 326: openim.agent.AdminAddPeopleGroupUsersReq
-	(*AdminAddPeopleGroupUsersResp)(nil),    // 327: openim.agent.AdminAddPeopleGroupUsersResp
-	(*AdminRemovePeopleGroupUsersReq)(nil),  // 328: openim.agent.AdminRemovePeopleGroupUsersReq
-	(*AdminRemovePeopleGroupUsersResp)(nil), // 329: openim.agent.AdminRemovePeopleGroupUsersResp
-	nil,                                     // 330: openim.agent.CapabilityRef.FieldsEntry
-	nil,                                     // 331: openim.agent.WorkEvent.DetailEntry
-	(*wrapperspb.BoolValue)(nil),            // 332: openim.protobuf.BoolValue
-	(*sdkws.RequestPagination)(nil),         // 333: openim.sdkws.RequestPagination
+	(*AbsorbSupplementReq)(nil),             // 196: openim.agent.AbsorbSupplementReq
+	(*AbsorbSupplementResp)(nil),            // 197: openim.agent.AbsorbSupplementResp
+	(*EndGroupWorksReq)(nil),                // 198: openim.agent.EndGroupWorksReq
+	(*EndGroupWorksResp)(nil),               // 199: openim.agent.EndGroupWorksResp
+	(*InstancesJoinedGroupReq)(nil),         // 200: openim.agent.InstancesJoinedGroupReq
+	(*InstancesJoinedGroupResp)(nil),        // 201: openim.agent.InstancesJoinedGroupResp
+	(*WorkEvent)(nil),                       // 202: openim.agent.WorkEvent
+	(*ListWorkEventsReq)(nil),               // 203: openim.agent.ListWorkEventsReq
+	(*ListWorkEventsResp)(nil),              // 204: openim.agent.ListWorkEventsResp
+	(*FeedbackMessage)(nil),                 // 205: openim.agent.FeedbackMessage
+	(*Feedback)(nil),                        // 206: openim.agent.Feedback
+	(*SubmitFeedbackReq)(nil),               // 207: openim.agent.SubmitFeedbackReq
+	(*SubmitFeedbackResp)(nil),              // 208: openim.agent.SubmitFeedbackResp
+	(*ListFeedbackReq)(nil),                 // 209: openim.agent.ListFeedbackReq
+	(*ListFeedbackResp)(nil),                // 210: openim.agent.ListFeedbackResp
+	(*HandoffWorkReq)(nil),                  // 211: openim.agent.HandoffWorkReq
+	(*HandoffWorkResp)(nil),                 // 212: openim.agent.HandoffWorkResp
+	(*CreateSubWorkReq)(nil),                // 213: openim.agent.CreateSubWorkReq
+	(*CreateSubWorkResp)(nil),               // 214: openim.agent.CreateSubWorkResp
+	(*ClaimSubWorkReq)(nil),                 // 215: openim.agent.ClaimSubWorkReq
+	(*ClaimSubWorkResp)(nil),                // 216: openim.agent.ClaimSubWorkResp
+	(*ReportSubWorkReq)(nil),                // 217: openim.agent.ReportSubWorkReq
+	(*ReportSubWorkResp)(nil),               // 218: openim.agent.ReportSubWorkResp
+	(*PublishWorkReq)(nil),                  // 219: openim.agent.PublishWorkReq
+	(*PublishWorkResp)(nil),                 // 220: openim.agent.PublishWorkResp
+	(*GroupMemberSetting)(nil),              // 221: openim.agent.GroupMemberSetting
+	(*GroupSetting)(nil),                    // 222: openim.agent.GroupSetting
+	(*GetGroupSettingReq)(nil),              // 223: openim.agent.GetGroupSettingReq
+	(*GetGroupSettingResp)(nil),             // 224: openim.agent.GetGroupSettingResp
+	(*SetGroupSettingReq)(nil),              // 225: openim.agent.SetGroupSettingReq
+	(*SetGroupSettingResp)(nil),             // 226: openim.agent.SetGroupSettingResp
+	(*ListGroupAgentsReq)(nil),              // 227: openim.agent.ListGroupAgentsReq
+	(*GroupAgent)(nil),                      // 228: openim.agent.GroupAgent
+	(*ListGroupAgentsResp)(nil),             // 229: openim.agent.ListGroupAgentsResp
+	(*InstanceSetting)(nil),                 // 230: openim.agent.InstanceSetting
+	(*GetInstanceSettingReq)(nil),           // 231: openim.agent.GetInstanceSettingReq
+	(*GetInstanceSettingResp)(nil),          // 232: openim.agent.GetInstanceSettingResp
+	(*SetInstanceSettingReq)(nil),           // 233: openim.agent.SetInstanceSettingReq
+	(*SetInstanceSettingResp)(nil),          // 234: openim.agent.SetInstanceSettingResp
+	(*Memory)(nil),                          // 235: openim.agent.Memory
+	(*ListMemoriesReq)(nil),                 // 236: openim.agent.ListMemoriesReq
+	(*ListMemoriesResp)(nil),                // 237: openim.agent.ListMemoriesResp
+	(*SaveMemoryReq)(nil),                   // 238: openim.agent.SaveMemoryReq
+	(*SaveMemoryResp)(nil),                  // 239: openim.agent.SaveMemoryResp
+	(*UpdateMemoryReq)(nil),                 // 240: openim.agent.UpdateMemoryReq
+	(*UpdateMemoryResp)(nil),                // 241: openim.agent.UpdateMemoryResp
+	(*DeleteMemoriesReq)(nil),               // 242: openim.agent.DeleteMemoriesReq
+	(*DeleteMemoriesResp)(nil),              // 243: openim.agent.DeleteMemoriesResp
+	(*Scope)(nil),                           // 244: openim.agent.Scope
+	(*ScopeDepartment)(nil),                 // 245: openim.agent.ScopeDepartment
+	(*PeopleRule)(nil),                      // 246: openim.agent.PeopleRule
+	(*PeopleGroup)(nil),                     // 247: openim.agent.PeopleGroup
+	(*ScopeName)(nil),                       // 248: openim.agent.ScopeName
+	(*ScopeOption)(nil),                     // 249: openim.agent.ScopeOption
+	(*PeopleGroupMember)(nil),               // 250: openim.agent.PeopleGroupMember
+	(*UserPeopleGroup)(nil),                 // 251: openim.agent.UserPeopleGroup
+	(*PeopleGroupRef)(nil),                  // 252: openim.agent.PeopleGroupRef
+	(*DescribeScopeReq)(nil),                // 253: openim.agent.DescribeScopeReq
+	(*DescribeScopeResp)(nil),               // 254: openim.agent.DescribeScopeResp
+	(*ScopeOptionsReq)(nil),                 // 255: openim.agent.ScopeOptionsReq
+	(*ScopeOptionsResp)(nil),                // 256: openim.agent.ScopeOptionsResp
+	(*AdminGetCompanySettingReq)(nil),       // 257: openim.agent.AdminGetCompanySettingReq
+	(*AdminGetCompanySettingResp)(nil),      // 258: openim.agent.AdminGetCompanySettingResp
+	(*AdminSetCompanySettingReq)(nil),       // 259: openim.agent.AdminSetCompanySettingReq
+	(*AdminSetCompanySettingResp)(nil),      // 260: openim.agent.AdminSetCompanySettingResp
+	(*AdminListCompanySettingsReq)(nil),     // 261: openim.agent.AdminListCompanySettingsReq
+	(*AdminListCompanySettingsResp)(nil),    // 262: openim.agent.AdminListCompanySettingsResp
+	(*AdminListCapabilitiesReq)(nil),        // 263: openim.agent.AdminListCapabilitiesReq
+	(*AdminListCapabilitiesResp)(nil),       // 264: openim.agent.AdminListCapabilitiesResp
+	(*AdminListTemplatesReq)(nil),           // 265: openim.agent.AdminListTemplatesReq
+	(*AdminListTemplatesResp)(nil),          // 266: openim.agent.AdminListTemplatesResp
+	(*AdminSaveTemplateReq)(nil),            // 267: openim.agent.AdminSaveTemplateReq
+	(*AdminSaveTemplateResp)(nil),           // 268: openim.agent.AdminSaveTemplateResp
+	(*AdminDeleteTemplateReq)(nil),          // 269: openim.agent.AdminDeleteTemplateReq
+	(*AdminDeleteTemplateResp)(nil),         // 270: openim.agent.AdminDeleteTemplateResp
+	(*AdminListTagsReq)(nil),                // 271: openim.agent.AdminListTagsReq
+	(*AdminListTagsResp)(nil),               // 272: openim.agent.AdminListTagsResp
+	(*AdminSaveTagReq)(nil),                 // 273: openim.agent.AdminSaveTagReq
+	(*AdminSaveTagResp)(nil),                // 274: openim.agent.AdminSaveTagResp
+	(*AdminDeleteTagReq)(nil),               // 275: openim.agent.AdminDeleteTagReq
+	(*AdminDeleteTagResp)(nil),              // 276: openim.agent.AdminDeleteTagResp
+	(*AdminListAgentsReq)(nil),              // 277: openim.agent.AdminListAgentsReq
+	(*AdminListAgentsResp)(nil),             // 278: openim.agent.AdminListAgentsResp
+	(*AgentStateCounts)(nil),                // 279: openim.agent.AgentStateCounts
+	(*AdminGetAgentConfigReq)(nil),          // 280: openim.agent.AdminGetAgentConfigReq
+	(*AdminGetAgentConfigResp)(nil),         // 281: openim.agent.AdminGetAgentConfigResp
+	(*AdminSetAgentMemberReq)(nil),          // 282: openim.agent.AdminSetAgentMemberReq
+	(*AdminSetAgentMemberResp)(nil),         // 283: openim.agent.AdminSetAgentMemberResp
+	(*AdminRemoveAgentMemberReq)(nil),       // 284: openim.agent.AdminRemoveAgentMemberReq
+	(*AdminRemoveAgentMemberResp)(nil),      // 285: openim.agent.AdminRemoveAgentMemberResp
+	(*AdminUpdateAgentReq)(nil),             // 286: openim.agent.AdminUpdateAgentReq
+	(*AdminUpdateAgentResp)(nil),            // 287: openim.agent.AdminUpdateAgentResp
+	(*AdminDisableAgentReq)(nil),            // 288: openim.agent.AdminDisableAgentReq
+	(*AdminDisableAgentResp)(nil),           // 289: openim.agent.AdminDisableAgentResp
+	(*AdminEnableAgentReq)(nil),             // 290: openim.agent.AdminEnableAgentReq
+	(*AdminEnableAgentResp)(nil),            // 291: openim.agent.AdminEnableAgentResp
+	(*AdminDelistAgentReq)(nil),             // 292: openim.agent.AdminDelistAgentReq
+	(*AdminDelistAgentResp)(nil),            // 293: openim.agent.AdminDelistAgentResp
+	(*AdminRelistAgentReq)(nil),             // 294: openim.agent.AdminRelistAgentReq
+	(*AdminRelistAgentResp)(nil),            // 295: openim.agent.AdminRelistAgentResp
+	(*AdminDeleteAgentReq)(nil),             // 296: openim.agent.AdminDeleteAgentReq
+	(*AdminDeleteAgentResp)(nil),            // 297: openim.agent.AdminDeleteAgentResp
+	(*AdminRestoreAgentReq)(nil),            // 298: openim.agent.AdminRestoreAgentReq
+	(*AdminRestoreAgentResp)(nil),           // 299: openim.agent.AdminRestoreAgentResp
+	(*AuditFilter)(nil),                     // 300: openim.agent.AuditFilter
+	(*AdminListAuditsReq)(nil),              // 301: openim.agent.AdminListAuditsReq
+	(*AdminListAuditsResp)(nil),             // 302: openim.agent.AdminListAuditsResp
+	(*AdminExportAuditsReq)(nil),            // 303: openim.agent.AdminExportAuditsReq
+	(*AdminExportAuditsResp)(nil),           // 304: openim.agent.AdminExportAuditsResp
+	(*AdminListReviewsReq)(nil),             // 305: openim.agent.AdminListReviewsReq
+	(*AdminReviewItem)(nil),                 // 306: openim.agent.AdminReviewItem
+	(*AdminListReviewsResp)(nil),            // 307: openim.agent.AdminListReviewsResp
+	(*AdminGetReviewReq)(nil),               // 308: openim.agent.AdminGetReviewReq
+	(*AdminGetReviewResp)(nil),              // 309: openim.agent.AdminGetReviewResp
+	(*AdminDecideReviewReq)(nil),            // 310: openim.agent.AdminDecideReviewReq
+	(*AdminDecideReviewResp)(nil),           // 311: openim.agent.AdminDecideReviewResp
+	(*AdminScopeOptionsReq)(nil),            // 312: openim.agent.AdminScopeOptionsReq
+	(*AdminScopeOptionsResp)(nil),           // 313: openim.agent.AdminScopeOptionsResp
+	(*AdminDescribeScopeReq)(nil),           // 314: openim.agent.AdminDescribeScopeReq
+	(*AdminDescribeScopeResp)(nil),          // 315: openim.agent.AdminDescribeScopeResp
+	(*AdminListPeopleGroupsReq)(nil),        // 316: openim.agent.AdminListPeopleGroupsReq
+	(*AdminListPeopleGroupsResp)(nil),       // 317: openim.agent.AdminListPeopleGroupsResp
+	(*AdminGetPeopleGroupReq)(nil),          // 318: openim.agent.AdminGetPeopleGroupReq
+	(*AdminGetPeopleGroupResp)(nil),         // 319: openim.agent.AdminGetPeopleGroupResp
+	(*AdminListPeopleGroupMembersReq)(nil),  // 320: openim.agent.AdminListPeopleGroupMembersReq
+	(*AdminListPeopleGroupMembersResp)(nil), // 321: openim.agent.AdminListPeopleGroupMembersResp
+	(*AdminListUserPeopleGroupsReq)(nil),    // 322: openim.agent.AdminListUserPeopleGroupsReq
+	(*AdminListUserPeopleGroupsResp)(nil),   // 323: openim.agent.AdminListUserPeopleGroupsResp
+	(*AdminSavePeopleGroupReq)(nil),         // 324: openim.agent.AdminSavePeopleGroupReq
+	(*AdminSavePeopleGroupResp)(nil),        // 325: openim.agent.AdminSavePeopleGroupResp
+	(*AdminDeletePeopleGroupReq)(nil),       // 326: openim.agent.AdminDeletePeopleGroupReq
+	(*AdminDeletePeopleGroupResp)(nil),      // 327: openim.agent.AdminDeletePeopleGroupResp
+	(*AdminAddPeopleGroupUsersReq)(nil),     // 328: openim.agent.AdminAddPeopleGroupUsersReq
+	(*AdminAddPeopleGroupUsersResp)(nil),    // 329: openim.agent.AdminAddPeopleGroupUsersResp
+	(*AdminRemovePeopleGroupUsersReq)(nil),  // 330: openim.agent.AdminRemovePeopleGroupUsersReq
+	(*AdminRemovePeopleGroupUsersResp)(nil), // 331: openim.agent.AdminRemovePeopleGroupUsersResp
+	nil,                                     // 332: openim.agent.CapabilityRef.FieldsEntry
+	nil,                                     // 333: openim.agent.WorkEvent.DetailEntry
+	(*wrapperspb.BoolValue)(nil),            // 334: openim.protobuf.BoolValue
+	(*sdkws.RequestPagination)(nil),         // 335: openim.sdkws.RequestPagination
 }
 var file_agent_agent_proto_depIdxs = []int32{
-	332, // 0: openim.agent.AgentDuty.main:type_name -> openim.protobuf.BoolValue
+	334, // 0: openim.agent.AgentDuty.main:type_name -> openim.protobuf.BoolValue
 	36,  // 1: openim.agent.RoleSetting.duties:type_name -> openim.agent.AgentDuty
 	8,   // 2: openim.agent.CapabilityRef.type:type_name -> openim.agent.CapabilityType
-	330, // 3: openim.agent.CapabilityRef.fields:type_name -> openim.agent.CapabilityRef.FieldsEntry
+	332, // 3: openim.agent.CapabilityRef.fields:type_name -> openim.agent.CapabilityRef.FieldsEntry
 	39,  // 4: openim.agent.CapabilityRef.install:type_name -> openim.agent.CapabilityInstall
 	40,  // 5: openim.agent.CapabilityInstall.skill:type_name -> openim.agent.CapabilitySkillInstall
 	41,  // 6: openim.agent.CapabilityInstall.connector:type_name -> openim.agent.CapabilityConnectorInstall
@@ -24186,7 +24344,7 @@ var file_agent_agent_proto_depIdxs = []int32{
 	6,   // 36: openim.agent.AgentListItem.myRole:type_name -> openim.agent.MemberRole
 	59,  // 37: openim.agent.AgentListItem.scopeSummary:type_name -> openim.agent.ScopeSummary
 	6,   // 38: openim.agent.AgentMember.role:type_name -> openim.agent.MemberRole
-	242, // 39: openim.agent.VisibleScopeInfo.scope:type_name -> openim.agent.Scope
+	244, // 39: openim.agent.VisibleScopeInfo.scope:type_name -> openim.agent.Scope
 	18,  // 40: openim.agent.CheckIssue.item:type_name -> openim.agent.CheckItem
 	20,  // 41: openim.agent.CheckIssue.level:type_name -> openim.agent.IssueLevel
 	18,  // 42: openim.agent.CheckResult.item:type_name -> openim.agent.CheckItem
@@ -24252,7 +24410,7 @@ var file_agent_agent_proto_depIdxs = []int32{
 	61,  // 102: openim.agent.GetAgentResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
 	5,   // 103: openim.agent.GetAgentResp.state:type_name -> openim.agent.AgentState
 	6,   // 104: openim.agent.GetAgentResp.myRole:type_name -> openim.agent.MemberRole
-	333, // 105: openim.agent.ListMyAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 105: openim.agent.ListMyAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
 	6,   // 106: openim.agent.ListMyAgentsReq.role:type_name -> openim.agent.MemberRole
 	58,  // 107: openim.agent.ListMyAgentsResp.agents:type_name -> openim.agent.AgentListItem
 	47,  // 108: openim.agent.SaveDraftReq.config:type_name -> openim.agent.AgentConfig
@@ -24261,13 +24419,13 @@ var file_agent_agent_proto_depIdxs = []int32{
 	50,  // 111: openim.agent.RestoreDraftResp.draft:type_name -> openim.agent.AgentDraft
 	48,  // 112: openim.agent.RestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
 	8,   // 113: openim.agent.ListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
-	333, // 114: openim.agent.ListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 114: openim.agent.ListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
 	80,  // 115: openim.agent.ListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
 	11,  // 116: openim.agent.PreviewRoleImportResp.share:type_name -> openim.agent.KnowledgeShare
 	13,  // 117: openim.agent.ApplyRoleImportReq.mode:type_name -> openim.agent.ImportMode
 	12,  // 118: openim.agent.ApplyRoleImportReq.zone:type_name -> openim.agent.ImportZone
 	50,  // 119: openim.agent.ApplyRoleImportResp.draft:type_name -> openim.agent.AgentDraft
-	333, // 120: openim.agent.ListTestRunsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 120: openim.agent.ListTestRunsReq.pagination:type_name -> openim.sdkws.RequestPagination
 	82,  // 121: openim.agent.ListTestRunsResp.runs:type_name -> openim.agent.TestRun
 	83,  // 122: openim.agent.ListTestRunsResp.duties:type_name -> openim.agent.DutyCoverageInfo
 	16,  // 123: openim.agent.MarkTestRunReq.verdict:type_name -> openim.agent.TestVerdict
@@ -24276,7 +24434,7 @@ var file_agent_agent_proto_depIdxs = []int32{
 	81,  // 126: openim.agent.ReportTestRunReq.events:type_name -> openim.agent.TestEvent
 	15,  // 127: openim.agent.ReportTestRunReq.result:type_name -> openim.agent.TestResult
 	82,  // 128: openim.agent.ReportTestRunResp.run:type_name -> openim.agent.TestRun
-	333, // 129: openim.agent.ListReleasesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 129: openim.agent.ListReleasesReq.pagination:type_name -> openim.sdkws.RequestPagination
 	56,  // 130: openim.agent.ListReleasesResp.logs:type_name -> openim.agent.ReleaseLog
 	55,  // 131: openim.agent.ListReleasesResp.release:type_name -> openim.agent.ReleaseInfo
 	57,  // 132: openim.agent.GetSnapshotResp.snapshot:type_name -> openim.agent.AgentSnapshot
@@ -24284,33 +24442,33 @@ var file_agent_agent_proto_depIdxs = []int32{
 	60,  // 134: openim.agent.ListMembersResp.members:type_name -> openim.agent.AgentMember
 	6,   // 135: openim.agent.SetMemberReq.role:type_name -> openim.agent.MemberRole
 	60,  // 136: openim.agent.SetMemberResp.member:type_name -> openim.agent.AgentMember
-	242, // 137: openim.agent.SetVisibleScopeReq.scope:type_name -> openim.agent.Scope
+	244, // 137: openim.agent.SetVisibleScopeReq.scope:type_name -> openim.agent.Scope
 	71,  // 138: openim.agent.SetVisibleScopeResp.review:type_name -> openim.agent.ReviewInfo
 	21,  // 139: openim.agent.ListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
-	333, // 140: openim.agent.ListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 140: openim.agent.ListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
 	84,  // 141: openim.agent.ListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
 	84,  // 142: openim.agent.GetTemplateResp.template:type_name -> openim.agent.AgentTemplate
 	85,  // 143: openim.agent.ListTagsResp.tags:type_name -> openim.agent.AgentTag
 	73,  // 144: openim.agent.GetEligibilityResp.eligibility:type_name -> openim.agent.Eligibility
 	74,  // 145: openim.agent.GetEligibilityResp.profile:type_name -> openim.agent.AgentProfile
-	333, // 146: openim.agent.ListVersionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 146: openim.agent.ListVersionsReq.pagination:type_name -> openim.sdkws.RequestPagination
 	69,  // 147: openim.agent.ListVersionsResp.versions:type_name -> openim.agent.VersionItem
 	66,  // 148: openim.agent.DiffVersionResp.items:type_name -> openim.agent.DiffItem
 	63,  // 149: openim.agent.SubmitReviewResp.checks:type_name -> openim.agent.CheckResult
 	71,  // 150: openim.agent.SubmitReviewResp.review:type_name -> openim.agent.ReviewInfo
 	71,  // 151: openim.agent.WithdrawReviewResp.review:type_name -> openim.agent.ReviewInfo
-	333, // 152: openim.agent.ListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 152: openim.agent.ListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
 	71,  // 153: openim.agent.ListReviewsResp.reviews:type_name -> openim.agent.ReviewInfo
 	71,  // 154: openim.agent.GetReviewResp.review:type_name -> openim.agent.ReviewInfo
 	45,  // 155: openim.agent.GetReviewResp.usage:type_name -> openim.agent.UsageSetting
 	38,  // 156: openim.agent.GetReviewResp.capabilities:type_name -> openim.agent.CapabilityRef
 	53,  // 157: openim.agent.GetReviewResp.knowledge:type_name -> openim.agent.KnowledgeMeta
 	72,  // 158: openim.agent.GetReviewResp.tests:type_name -> openim.agent.ReviewTest
-	242, // 159: openim.agent.GetReviewResp.visibleScope:type_name -> openim.agent.Scope
+	244, // 159: openim.agent.GetReviewResp.visibleScope:type_name -> openim.agent.Scope
 	47,  // 160: openim.agent.GetReviewResp.config:type_name -> openim.agent.AgentConfig
 	66,  // 161: openim.agent.GetReviewResp.diff:type_name -> openim.agent.DiffItem
 	71,  // 162: openim.agent.RetryReviewResp.review:type_name -> openim.agent.ReviewInfo
-	333, // 163: openim.agent.ListMarketReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 163: openim.agent.ListMarketReq.pagination:type_name -> openim.sdkws.RequestPagination
 	74,  // 164: openim.agent.MarketItem.profile:type_name -> openim.agent.AgentProfile
 	155, // 165: openim.agent.ListMarketResp.items:type_name -> openim.agent.MarketItem
 	77,  // 166: openim.agent.ListMyInstancesResp.items:type_name -> openim.agent.MyInstance
@@ -24319,7 +24477,7 @@ var file_agent_agent_proto_depIdxs = []int32{
 	55,  // 169: openim.agent.GetMyCloneResp.release:type_name -> openim.agent.ReleaseInfo
 	76,  // 170: openim.agent.GetInstanceConfigResp.instance:type_name -> openim.agent.AgentInstance
 	57,  // 171: openim.agent.GetInstanceConfigResp.snapshot:type_name -> openim.agent.AgentSnapshot
-	228, // 172: openim.agent.GetInstanceConfigResp.setting:type_name -> openim.agent.InstanceSetting
+	230, // 172: openim.agent.GetInstanceConfigResp.setting:type_name -> openim.agent.InstanceSetting
 	76,  // 173: openim.agent.PrepareInstanceResp.instance:type_name -> openim.agent.AgentInstance
 	74,  // 174: openim.agent.PrepareInstanceResp.profile:type_name -> openim.agent.AgentProfile
 	76,  // 175: openim.agent.BindInstanceResp.instance:type_name -> openim.agent.AgentInstance
@@ -24335,7 +24493,7 @@ var file_agent_agent_proto_depIdxs = []int32{
 	171, // 185: openim.agent.GetWorksResp.works:type_name -> openim.agent.Work
 	171, // 186: openim.agent.GetWorksResp.children:type_name -> openim.agent.Work
 	30,  // 187: openim.agent.ListWorksReq.statuses:type_name -> openim.agent.WorkStatus
-	333, // 188: openim.agent.ListWorksReq.pagination:type_name -> openim.sdkws.RequestPagination
+	335, // 188: openim.agent.ListWorksReq.pagination:type_name -> openim.sdkws.RequestPagination
 	171, // 189: openim.agent.ListWorksResp.works:type_name -> openim.agent.Work
 	179, // 190: openim.agent.GetWorkStatsResp.instances:type_name -> openim.agent.InstanceWorkCount
 	171, // 191: openim.agent.StopWorkResp.work:type_name -> openim.agent.Work
@@ -24344,325 +24502,328 @@ var file_agent_agent_proto_depIdxs = []int32{
 	171, // 194: openim.agent.RequeueWorksResp.works:type_name -> openim.agent.Work
 	171, // 195: openim.agent.CheckWorkResp.work:type_name -> openim.agent.Work
 	171, // 196: openim.agent.TakeWorkByTaskResp.work:type_name -> openim.agent.Work
-	30,  // 197: openim.agent.WorkEvent.status:type_name -> openim.agent.WorkStatus
-	331, // 198: openim.agent.WorkEvent.detail:type_name -> openim.agent.WorkEvent.DetailEntry
-	200, // 199: openim.agent.ListWorkEventsResp.events:type_name -> openim.agent.WorkEvent
-	203, // 200: openim.agent.Feedback.messages:type_name -> openim.agent.FeedbackMessage
-	203, // 201: openim.agent.SubmitFeedbackReq.messages:type_name -> openim.agent.FeedbackMessage
-	204, // 202: openim.agent.SubmitFeedbackResp.feedback:type_name -> openim.agent.Feedback
-	333, // 203: openim.agent.ListFeedbackReq.pagination:type_name -> openim.sdkws.RequestPagination
-	204, // 204: openim.agent.ListFeedbackResp.items:type_name -> openim.agent.Feedback
-	171, // 205: openim.agent.CreateSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 206: openim.agent.ClaimSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 207: openim.agent.ReportSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 208: openim.agent.PublishWorkResp.work:type_name -> openim.agent.Work
-	31,  // 209: openim.agent.GroupMemberSetting.tier:type_name -> openim.agent.GroupTier
-	31,  // 210: openim.agent.GroupSetting.defaultTier:type_name -> openim.agent.GroupTier
-	219, // 211: openim.agent.GroupSetting.members:type_name -> openim.agent.GroupMemberSetting
-	32,  // 212: openim.agent.GroupSetting.publishMode:type_name -> openim.agent.GroupPublishMode
-	220, // 213: openim.agent.GetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
-	31,  // 214: openim.agent.GetGroupSettingResp.myTier:type_name -> openim.agent.GroupTier
-	31,  // 215: openim.agent.SetGroupSettingReq.defaultTier:type_name -> openim.agent.GroupTier
-	219, // 216: openim.agent.SetGroupSettingReq.members:type_name -> openim.agent.GroupMemberSetting
-	32,  // 217: openim.agent.SetGroupSettingReq.publishMode:type_name -> openim.agent.GroupPublishMode
-	220, // 218: openim.agent.SetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
-	32,  // 219: openim.agent.GroupAgent.publishMode:type_name -> openim.agent.GroupPublishMode
-	31,  // 220: openim.agent.GroupAgent.myTier:type_name -> openim.agent.GroupTier
-	35,  // 221: openim.agent.GroupAgent.hostConnection:type_name -> openim.agent.HostConnection
-	226, // 222: openim.agent.ListGroupAgentsResp.agents:type_name -> openim.agent.GroupAgent
-	228, // 223: openim.agent.GetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
-	228, // 224: openim.agent.SetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
-	233, // 225: openim.agent.ListMemoriesResp.memories:type_name -> openim.agent.Memory
-	228, // 226: openim.agent.ListMemoriesResp.setting:type_name -> openim.agent.InstanceSetting
-	233, // 227: openim.agent.SaveMemoryResp.memory:type_name -> openim.agent.Memory
-	233, // 228: openim.agent.UpdateMemoryResp.memory:type_name -> openim.agent.Memory
-	243, // 229: openim.agent.Scope.departments:type_name -> openim.agent.ScopeDepartment
-	243, // 230: openim.agent.PeopleRule.departments:type_name -> openim.agent.ScopeDepartment
-	244, // 231: openim.agent.PeopleGroup.rules:type_name -> openim.agent.PeopleRule
-	23,  // 232: openim.agent.ScopeName.type:type_name -> openim.agent.ScopeItemType
-	23,  // 233: openim.agent.ScopeOption.type:type_name -> openim.agent.ScopeItemType
-	246, // 234: openim.agent.DescribeScopeResp.names:type_name -> openim.agent.ScopeName
-	333, // 235: openim.agent.ScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	247, // 236: openim.agent.ScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
-	88,  // 237: openim.agent.AdminGetCompanySettingResp.setting:type_name -> openim.agent.CompanySettingInfo
-	332, // 238: openim.agent.AdminSetCompanySettingReq.enabled:type_name -> openim.protobuf.BoolValue
-	87,  // 239: openim.agent.AdminSetCompanySettingReq.creatorScope:type_name -> openim.agent.CreatorScope
-	86,  // 240: openim.agent.AdminSetCompanySettingReq.limits:type_name -> openim.agent.AgentLimits
-	333, // 241: openim.agent.AdminListCompanySettingsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	88,  // 242: openim.agent.AdminListCompanySettingsResp.settings:type_name -> openim.agent.CompanySettingInfo
-	8,   // 243: openim.agent.AdminListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
-	333, // 244: openim.agent.AdminListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	80,  // 245: openim.agent.AdminListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
-	21,  // 246: openim.agent.AdminListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
-	333, // 247: openim.agent.AdminListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	84,  // 248: openim.agent.AdminListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
-	84,  // 249: openim.agent.AdminSaveTemplateReq.template:type_name -> openim.agent.AgentTemplate
-	85,  // 250: openim.agent.AdminListTagsResp.tags:type_name -> openim.agent.AgentTag
-	85,  // 251: openim.agent.AdminSaveTagReq.tag:type_name -> openim.agent.AgentTag
-	3,   // 252: openim.agent.AdminListAgentsReq.status:type_name -> openim.agent.AgentStatus
-	333, // 253: openim.agent.AdminListAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	5,   // 254: openim.agent.AdminListAgentsReq.state:type_name -> openim.agent.AgentState
-	58,  // 255: openim.agent.AdminListAgentsResp.agents:type_name -> openim.agent.AgentListItem
-	277, // 256: openim.agent.AdminListAgentsResp.counts:type_name -> openim.agent.AgentStateCounts
-	48,  // 257: openim.agent.AdminGetAgentConfigResp.agent:type_name -> openim.agent.AgentInfo
-	47,  // 258: openim.agent.AdminGetAgentConfigResp.config:type_name -> openim.agent.AgentConfig
-	55,  // 259: openim.agent.AdminGetAgentConfigResp.release:type_name -> openim.agent.ReleaseInfo
-	60,  // 260: openim.agent.AdminGetAgentConfigResp.members:type_name -> openim.agent.AgentMember
-	61,  // 261: openim.agent.AdminGetAgentConfigResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
-	6,   // 262: openim.agent.AdminSetAgentMemberReq.role:type_name -> openim.agent.MemberRole
-	60,  // 263: openim.agent.AdminSetAgentMemberResp.member:type_name -> openim.agent.AgentMember
-	47,  // 264: openim.agent.AdminUpdateAgentReq.config:type_name -> openim.agent.AgentConfig
-	63,  // 265: openim.agent.AdminUpdateAgentResp.checks:type_name -> openim.agent.CheckResult
-	71,  // 266: openim.agent.AdminUpdateAgentResp.review:type_name -> openim.agent.ReviewInfo
-	55,  // 267: openim.agent.AdminUpdateAgentResp.release:type_name -> openim.agent.ReleaseInfo
-	5,   // 268: openim.agent.AdminEnableAgentResp.state:type_name -> openim.agent.AgentState
-	48,  // 269: openim.agent.AdminRestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
-	24,  // 270: openim.agent.AuditFilter.category:type_name -> openim.agent.AuditCategory
-	25,  // 271: openim.agent.AuditFilter.result:type_name -> openim.agent.AuditResult
-	298, // 272: openim.agent.AdminListAuditsReq.filter:type_name -> openim.agent.AuditFilter
-	333, // 273: openim.agent.AdminListAuditsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	89,  // 274: openim.agent.AdminListAuditsResp.logs:type_name -> openim.agent.AuditLog
-	298, // 275: openim.agent.AdminExportAuditsReq.filter:type_name -> openim.agent.AuditFilter
-	89,  // 276: openim.agent.AdminExportAuditsResp.logs:type_name -> openim.agent.AuditLog
-	26,  // 277: openim.agent.AdminListReviewsReq.statuses:type_name -> openim.agent.ReviewStatus
-	333, // 278: openim.agent.AdminListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	71,  // 279: openim.agent.AdminReviewItem.review:type_name -> openim.agent.ReviewInfo
-	304, // 280: openim.agent.AdminListReviewsResp.reviews:type_name -> openim.agent.AdminReviewItem
-	151, // 281: openim.agent.AdminGetReviewResp.detail:type_name -> openim.agent.GetReviewResp
-	71,  // 282: openim.agent.AdminDecideReviewResp.review:type_name -> openim.agent.ReviewInfo
-	23,  // 283: openim.agent.AdminScopeOptionsReq.type:type_name -> openim.agent.ScopeItemType
-	333, // 284: openim.agent.AdminScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	247, // 285: openim.agent.AdminScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
-	246, // 286: openim.agent.AdminDescribeScopeResp.names:type_name -> openim.agent.ScopeName
-	333, // 287: openim.agent.AdminListPeopleGroupsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	245, // 288: openim.agent.AdminListPeopleGroupsResp.groups:type_name -> openim.agent.PeopleGroup
-	245, // 289: openim.agent.AdminGetPeopleGroupResp.group:type_name -> openim.agent.PeopleGroup
-	333, // 290: openim.agent.AdminListPeopleGroupMembersReq.pagination:type_name -> openim.sdkws.RequestPagination
-	248, // 291: openim.agent.AdminListPeopleGroupMembersResp.members:type_name -> openim.agent.PeopleGroupMember
-	249, // 292: openim.agent.AdminListUserPeopleGroupsResp.groups:type_name -> openim.agent.UserPeopleGroup
-	245, // 293: openim.agent.AdminSavePeopleGroupReq.group:type_name -> openim.agent.PeopleGroup
-	250, // 294: openim.agent.AdminDeletePeopleGroupResp.refs:type_name -> openim.agent.PeopleGroupRef
-	90,  // 295: openim.agent.Agent.getContext:input_type -> openim.agent.GetContextReq
-	92,  // 296: openim.agent.Agent.createAgent:input_type -> openim.agent.CreateAgentReq
-	94,  // 297: openim.agent.Agent.getAgent:input_type -> openim.agent.GetAgentReq
-	96,  // 298: openim.agent.Agent.listMyAgents:input_type -> openim.agent.ListMyAgentsReq
-	98,  // 299: openim.agent.Agent.saveDraft:input_type -> openim.agent.SaveDraftReq
-	100, // 300: openim.agent.Agent.restoreDraft:input_type -> openim.agent.RestoreDraftReq
-	102, // 301: openim.agent.Agent.deleteAgent:input_type -> openim.agent.DeleteAgentReq
-	104, // 302: openim.agent.Agent.restoreAgent:input_type -> openim.agent.RestoreAgentReq
-	106, // 303: openim.agent.Agent.listCapabilities:input_type -> openim.agent.ListCapabilitiesReq
-	108, // 304: openim.agent.Agent.previewRoleImport:input_type -> openim.agent.PreviewRoleImportReq
-	110, // 305: openim.agent.Agent.applyRoleImport:input_type -> openim.agent.ApplyRoleImportReq
-	112, // 306: openim.agent.Agent.listTestRuns:input_type -> openim.agent.ListTestRunsReq
-	114, // 307: openim.agent.Agent.markTestRun:input_type -> openim.agent.MarkTestRunReq
-	118, // 308: openim.agent.Agent.listReleases:input_type -> openim.agent.ListReleasesReq
-	120, // 309: openim.agent.Agent.getSnapshot:input_type -> openim.agent.GetSnapshotReq
-	122, // 310: openim.agent.Agent.submitCheck:input_type -> openim.agent.SubmitCheckReq
-	124, // 311: openim.agent.Agent.listMembers:input_type -> openim.agent.ListMembersReq
-	126, // 312: openim.agent.Agent.setMember:input_type -> openim.agent.SetMemberReq
-	128, // 313: openim.agent.Agent.removeMember:input_type -> openim.agent.RemoveMemberReq
-	130, // 314: openim.agent.Agent.setVisibleScope:input_type -> openim.agent.SetVisibleScopeReq
-	116, // 315: openim.agent.Agent.reportTestRun:input_type -> openim.agent.ReportTestRunReq
-	132, // 316: openim.agent.Agent.listTemplates:input_type -> openim.agent.ListTemplatesReq
-	134, // 317: openim.agent.Agent.getTemplate:input_type -> openim.agent.GetTemplateReq
-	136, // 318: openim.agent.Agent.listTags:input_type -> openim.agent.ListTagsReq
-	138, // 319: openim.agent.Agent.getEligibility:input_type -> openim.agent.GetEligibilityReq
-	140, // 320: openim.agent.Agent.listVersions:input_type -> openim.agent.ListVersionsReq
-	142, // 321: openim.agent.Agent.diffVersion:input_type -> openim.agent.DiffVersionReq
-	144, // 322: openim.agent.Agent.submitReview:input_type -> openim.agent.SubmitReviewReq
-	146, // 323: openim.agent.Agent.withdrawReview:input_type -> openim.agent.WithdrawReviewReq
-	148, // 324: openim.agent.Agent.listReviews:input_type -> openim.agent.ListReviewsReq
-	150, // 325: openim.agent.Agent.getReview:input_type -> openim.agent.GetReviewReq
-	152, // 326: openim.agent.Agent.retryReview:input_type -> openim.agent.RetryReviewReq
-	154, // 327: openim.agent.Agent.listMarket:input_type -> openim.agent.ListMarketReq
-	157, // 328: openim.agent.Agent.listMyInstances:input_type -> openim.agent.ListMyInstancesReq
-	159, // 329: openim.agent.Agent.getMyClone:input_type -> openim.agent.GetMyCloneReq
-	161, // 330: openim.agent.Agent.getInstanceConfig:input_type -> openim.agent.GetInstanceConfigReq
-	251, // 331: openim.agent.Agent.describeScope:input_type -> openim.agent.DescribeScopeReq
-	253, // 332: openim.agent.Agent.scopeOptions:input_type -> openim.agent.ScopeOptionsReq
-	173, // 333: openim.agent.Agent.getWorks:input_type -> openim.agent.GetWorksReq
-	175, // 334: openim.agent.Agent.listWorks:input_type -> openim.agent.ListWorksReq
-	177, // 335: openim.agent.Agent.getWorkStats:input_type -> openim.agent.GetWorkStatsReq
-	180, // 336: openim.agent.Agent.stopWork:input_type -> openim.agent.StopWorkReq
-	201, // 337: openim.agent.Agent.listWorkEvents:input_type -> openim.agent.ListWorkEventsReq
-	205, // 338: openim.agent.Agent.submitFeedback:input_type -> openim.agent.SubmitFeedbackReq
-	207, // 339: openim.agent.Agent.listFeedback:input_type -> openim.agent.ListFeedbackReq
-	209, // 340: openim.agent.Agent.handoffWork:input_type -> openim.agent.HandoffWorkReq
-	211, // 341: openim.agent.Agent.createSubWork:input_type -> openim.agent.CreateSubWorkReq
-	213, // 342: openim.agent.Agent.claimSubWork:input_type -> openim.agent.ClaimSubWorkReq
-	215, // 343: openim.agent.Agent.reportSubWork:input_type -> openim.agent.ReportSubWorkReq
-	217, // 344: openim.agent.Agent.publishWork:input_type -> openim.agent.PublishWorkReq
-	221, // 345: openim.agent.Agent.getGroupSetting:input_type -> openim.agent.GetGroupSettingReq
-	223, // 346: openim.agent.Agent.setGroupSetting:input_type -> openim.agent.SetGroupSettingReq
-	225, // 347: openim.agent.Agent.listGroupAgents:input_type -> openim.agent.ListGroupAgentsReq
-	229, // 348: openim.agent.Agent.getInstanceSetting:input_type -> openim.agent.GetInstanceSettingReq
-	231, // 349: openim.agent.Agent.setInstanceSetting:input_type -> openim.agent.SetInstanceSettingReq
-	234, // 350: openim.agent.Agent.listMemories:input_type -> openim.agent.ListMemoriesReq
-	236, // 351: openim.agent.Agent.saveMemory:input_type -> openim.agent.SaveMemoryReq
-	238, // 352: openim.agent.Agent.updateMemory:input_type -> openim.agent.UpdateMemoryReq
-	240, // 353: openim.agent.Agent.deleteMemories:input_type -> openim.agent.DeleteMemoriesReq
-	163, // 354: openim.agent.Agent.prepareInstance:input_type -> openim.agent.PrepareInstanceReq
-	165, // 355: openim.agent.Agent.bindInstance:input_type -> openim.agent.BindInstanceReq
-	167, // 356: openim.agent.Agent.removeInstance:input_type -> openim.agent.RemoveInstanceReq
-	169, // 357: openim.agent.Agent.getInstanceEligibility:input_type -> openim.agent.GetInstanceEligibilityReq
-	182, // 358: openim.agent.Agent.createWork:input_type -> openim.agent.CreateWorkReq
-	184, // 359: openim.agent.Agent.startWork:input_type -> openim.agent.StartWorkReq
-	186, // 360: openim.agent.Agent.requeueWorks:input_type -> openim.agent.RequeueWorksReq
-	188, // 361: openim.agent.Agent.markInstanceRead:input_type -> openim.agent.MarkInstanceReadReq
-	190, // 362: openim.agent.Agent.checkWork:input_type -> openim.agent.CheckWorkReq
-	192, // 363: openim.agent.Agent.takeWorkByTask:input_type -> openim.agent.TakeWorkByTaskReq
-	194, // 364: openim.agent.Agent.syncWorkByTask:input_type -> openim.agent.SyncWorkByTaskReq
-	196, // 365: openim.agent.Agent.endGroupWorks:input_type -> openim.agent.EndGroupWorksReq
-	198, // 366: openim.agent.Agent.instancesJoinedGroup:input_type -> openim.agent.InstancesJoinedGroupReq
-	255, // 367: openim.agent.Agent.adminGetCompanySetting:input_type -> openim.agent.AdminGetCompanySettingReq
-	257, // 368: openim.agent.Agent.adminSetCompanySetting:input_type -> openim.agent.AdminSetCompanySettingReq
-	259, // 369: openim.agent.Agent.adminListCompanySettings:input_type -> openim.agent.AdminListCompanySettingsReq
-	261, // 370: openim.agent.Agent.adminListCapabilities:input_type -> openim.agent.AdminListCapabilitiesReq
-	263, // 371: openim.agent.Agent.adminListTemplates:input_type -> openim.agent.AdminListTemplatesReq
-	265, // 372: openim.agent.Agent.adminSaveTemplate:input_type -> openim.agent.AdminSaveTemplateReq
-	267, // 373: openim.agent.Agent.adminDeleteTemplate:input_type -> openim.agent.AdminDeleteTemplateReq
-	269, // 374: openim.agent.Agent.adminListTags:input_type -> openim.agent.AdminListTagsReq
-	271, // 375: openim.agent.Agent.adminSaveTag:input_type -> openim.agent.AdminSaveTagReq
-	273, // 376: openim.agent.Agent.adminDeleteTag:input_type -> openim.agent.AdminDeleteTagReq
-	275, // 377: openim.agent.Agent.adminListAgents:input_type -> openim.agent.AdminListAgentsReq
-	278, // 378: openim.agent.Agent.adminGetAgentConfig:input_type -> openim.agent.AdminGetAgentConfigReq
-	284, // 379: openim.agent.Agent.adminUpdateAgent:input_type -> openim.agent.AdminUpdateAgentReq
-	280, // 380: openim.agent.Agent.adminSetAgentMember:input_type -> openim.agent.AdminSetAgentMemberReq
-	282, // 381: openim.agent.Agent.adminRemoveAgentMember:input_type -> openim.agent.AdminRemoveAgentMemberReq
-	286, // 382: openim.agent.Agent.adminDisableAgent:input_type -> openim.agent.AdminDisableAgentReq
-	288, // 383: openim.agent.Agent.adminEnableAgent:input_type -> openim.agent.AdminEnableAgentReq
-	290, // 384: openim.agent.Agent.adminDelistAgent:input_type -> openim.agent.AdminDelistAgentReq
-	292, // 385: openim.agent.Agent.adminRelistAgent:input_type -> openim.agent.AdminRelistAgentReq
-	294, // 386: openim.agent.Agent.adminDeleteAgent:input_type -> openim.agent.AdminDeleteAgentReq
-	296, // 387: openim.agent.Agent.adminRestoreAgent:input_type -> openim.agent.AdminRestoreAgentReq
-	299, // 388: openim.agent.Agent.adminListAudits:input_type -> openim.agent.AdminListAuditsReq
-	301, // 389: openim.agent.Agent.adminExportAudits:input_type -> openim.agent.AdminExportAuditsReq
-	303, // 390: openim.agent.Agent.adminListReviews:input_type -> openim.agent.AdminListReviewsReq
-	306, // 391: openim.agent.Agent.adminGetReview:input_type -> openim.agent.AdminGetReviewReq
-	308, // 392: openim.agent.Agent.adminDecideReview:input_type -> openim.agent.AdminDecideReviewReq
-	312, // 393: openim.agent.Agent.adminDescribeScope:input_type -> openim.agent.AdminDescribeScopeReq
-	310, // 394: openim.agent.Agent.adminScopeOptions:input_type -> openim.agent.AdminScopeOptionsReq
-	314, // 395: openim.agent.Agent.adminListPeopleGroups:input_type -> openim.agent.AdminListPeopleGroupsReq
-	316, // 396: openim.agent.Agent.adminGetPeopleGroup:input_type -> openim.agent.AdminGetPeopleGroupReq
-	318, // 397: openim.agent.Agent.adminListPeopleGroupMembers:input_type -> openim.agent.AdminListPeopleGroupMembersReq
-	320, // 398: openim.agent.Agent.adminListUserPeopleGroups:input_type -> openim.agent.AdminListUserPeopleGroupsReq
-	322, // 399: openim.agent.Agent.adminSavePeopleGroup:input_type -> openim.agent.AdminSavePeopleGroupReq
-	324, // 400: openim.agent.Agent.adminDeletePeopleGroup:input_type -> openim.agent.AdminDeletePeopleGroupReq
-	326, // 401: openim.agent.Agent.adminAddPeopleGroupUsers:input_type -> openim.agent.AdminAddPeopleGroupUsersReq
-	328, // 402: openim.agent.Agent.adminRemovePeopleGroupUsers:input_type -> openim.agent.AdminRemovePeopleGroupUsersReq
-	91,  // 403: openim.agent.Agent.getContext:output_type -> openim.agent.GetContextResp
-	93,  // 404: openim.agent.Agent.createAgent:output_type -> openim.agent.CreateAgentResp
-	95,  // 405: openim.agent.Agent.getAgent:output_type -> openim.agent.GetAgentResp
-	97,  // 406: openim.agent.Agent.listMyAgents:output_type -> openim.agent.ListMyAgentsResp
-	99,  // 407: openim.agent.Agent.saveDraft:output_type -> openim.agent.SaveDraftResp
-	101, // 408: openim.agent.Agent.restoreDraft:output_type -> openim.agent.RestoreDraftResp
-	103, // 409: openim.agent.Agent.deleteAgent:output_type -> openim.agent.DeleteAgentResp
-	105, // 410: openim.agent.Agent.restoreAgent:output_type -> openim.agent.RestoreAgentResp
-	107, // 411: openim.agent.Agent.listCapabilities:output_type -> openim.agent.ListCapabilitiesResp
-	109, // 412: openim.agent.Agent.previewRoleImport:output_type -> openim.agent.PreviewRoleImportResp
-	111, // 413: openim.agent.Agent.applyRoleImport:output_type -> openim.agent.ApplyRoleImportResp
-	113, // 414: openim.agent.Agent.listTestRuns:output_type -> openim.agent.ListTestRunsResp
-	115, // 415: openim.agent.Agent.markTestRun:output_type -> openim.agent.MarkTestRunResp
-	119, // 416: openim.agent.Agent.listReleases:output_type -> openim.agent.ListReleasesResp
-	121, // 417: openim.agent.Agent.getSnapshot:output_type -> openim.agent.GetSnapshotResp
-	123, // 418: openim.agent.Agent.submitCheck:output_type -> openim.agent.SubmitCheckResp
-	125, // 419: openim.agent.Agent.listMembers:output_type -> openim.agent.ListMembersResp
-	127, // 420: openim.agent.Agent.setMember:output_type -> openim.agent.SetMemberResp
-	129, // 421: openim.agent.Agent.removeMember:output_type -> openim.agent.RemoveMemberResp
-	131, // 422: openim.agent.Agent.setVisibleScope:output_type -> openim.agent.SetVisibleScopeResp
-	117, // 423: openim.agent.Agent.reportTestRun:output_type -> openim.agent.ReportTestRunResp
-	133, // 424: openim.agent.Agent.listTemplates:output_type -> openim.agent.ListTemplatesResp
-	135, // 425: openim.agent.Agent.getTemplate:output_type -> openim.agent.GetTemplateResp
-	137, // 426: openim.agent.Agent.listTags:output_type -> openim.agent.ListTagsResp
-	139, // 427: openim.agent.Agent.getEligibility:output_type -> openim.agent.GetEligibilityResp
-	141, // 428: openim.agent.Agent.listVersions:output_type -> openim.agent.ListVersionsResp
-	143, // 429: openim.agent.Agent.diffVersion:output_type -> openim.agent.DiffVersionResp
-	145, // 430: openim.agent.Agent.submitReview:output_type -> openim.agent.SubmitReviewResp
-	147, // 431: openim.agent.Agent.withdrawReview:output_type -> openim.agent.WithdrawReviewResp
-	149, // 432: openim.agent.Agent.listReviews:output_type -> openim.agent.ListReviewsResp
-	151, // 433: openim.agent.Agent.getReview:output_type -> openim.agent.GetReviewResp
-	153, // 434: openim.agent.Agent.retryReview:output_type -> openim.agent.RetryReviewResp
-	156, // 435: openim.agent.Agent.listMarket:output_type -> openim.agent.ListMarketResp
-	158, // 436: openim.agent.Agent.listMyInstances:output_type -> openim.agent.ListMyInstancesResp
-	160, // 437: openim.agent.Agent.getMyClone:output_type -> openim.agent.GetMyCloneResp
-	162, // 438: openim.agent.Agent.getInstanceConfig:output_type -> openim.agent.GetInstanceConfigResp
-	252, // 439: openim.agent.Agent.describeScope:output_type -> openim.agent.DescribeScopeResp
-	254, // 440: openim.agent.Agent.scopeOptions:output_type -> openim.agent.ScopeOptionsResp
-	174, // 441: openim.agent.Agent.getWorks:output_type -> openim.agent.GetWorksResp
-	176, // 442: openim.agent.Agent.listWorks:output_type -> openim.agent.ListWorksResp
-	178, // 443: openim.agent.Agent.getWorkStats:output_type -> openim.agent.GetWorkStatsResp
-	181, // 444: openim.agent.Agent.stopWork:output_type -> openim.agent.StopWorkResp
-	202, // 445: openim.agent.Agent.listWorkEvents:output_type -> openim.agent.ListWorkEventsResp
-	206, // 446: openim.agent.Agent.submitFeedback:output_type -> openim.agent.SubmitFeedbackResp
-	208, // 447: openim.agent.Agent.listFeedback:output_type -> openim.agent.ListFeedbackResp
-	210, // 448: openim.agent.Agent.handoffWork:output_type -> openim.agent.HandoffWorkResp
-	212, // 449: openim.agent.Agent.createSubWork:output_type -> openim.agent.CreateSubWorkResp
-	214, // 450: openim.agent.Agent.claimSubWork:output_type -> openim.agent.ClaimSubWorkResp
-	216, // 451: openim.agent.Agent.reportSubWork:output_type -> openim.agent.ReportSubWorkResp
-	218, // 452: openim.agent.Agent.publishWork:output_type -> openim.agent.PublishWorkResp
-	222, // 453: openim.agent.Agent.getGroupSetting:output_type -> openim.agent.GetGroupSettingResp
-	224, // 454: openim.agent.Agent.setGroupSetting:output_type -> openim.agent.SetGroupSettingResp
-	227, // 455: openim.agent.Agent.listGroupAgents:output_type -> openim.agent.ListGroupAgentsResp
-	230, // 456: openim.agent.Agent.getInstanceSetting:output_type -> openim.agent.GetInstanceSettingResp
-	232, // 457: openim.agent.Agent.setInstanceSetting:output_type -> openim.agent.SetInstanceSettingResp
-	235, // 458: openim.agent.Agent.listMemories:output_type -> openim.agent.ListMemoriesResp
-	237, // 459: openim.agent.Agent.saveMemory:output_type -> openim.agent.SaveMemoryResp
-	239, // 460: openim.agent.Agent.updateMemory:output_type -> openim.agent.UpdateMemoryResp
-	241, // 461: openim.agent.Agent.deleteMemories:output_type -> openim.agent.DeleteMemoriesResp
-	164, // 462: openim.agent.Agent.prepareInstance:output_type -> openim.agent.PrepareInstanceResp
-	166, // 463: openim.agent.Agent.bindInstance:output_type -> openim.agent.BindInstanceResp
-	168, // 464: openim.agent.Agent.removeInstance:output_type -> openim.agent.RemoveInstanceResp
-	170, // 465: openim.agent.Agent.getInstanceEligibility:output_type -> openim.agent.GetInstanceEligibilityResp
-	183, // 466: openim.agent.Agent.createWork:output_type -> openim.agent.CreateWorkResp
-	185, // 467: openim.agent.Agent.startWork:output_type -> openim.agent.StartWorkResp
-	187, // 468: openim.agent.Agent.requeueWorks:output_type -> openim.agent.RequeueWorksResp
-	189, // 469: openim.agent.Agent.markInstanceRead:output_type -> openim.agent.MarkInstanceReadResp
-	191, // 470: openim.agent.Agent.checkWork:output_type -> openim.agent.CheckWorkResp
-	193, // 471: openim.agent.Agent.takeWorkByTask:output_type -> openim.agent.TakeWorkByTaskResp
-	195, // 472: openim.agent.Agent.syncWorkByTask:output_type -> openim.agent.SyncWorkByTaskResp
-	197, // 473: openim.agent.Agent.endGroupWorks:output_type -> openim.agent.EndGroupWorksResp
-	199, // 474: openim.agent.Agent.instancesJoinedGroup:output_type -> openim.agent.InstancesJoinedGroupResp
-	256, // 475: openim.agent.Agent.adminGetCompanySetting:output_type -> openim.agent.AdminGetCompanySettingResp
-	258, // 476: openim.agent.Agent.adminSetCompanySetting:output_type -> openim.agent.AdminSetCompanySettingResp
-	260, // 477: openim.agent.Agent.adminListCompanySettings:output_type -> openim.agent.AdminListCompanySettingsResp
-	262, // 478: openim.agent.Agent.adminListCapabilities:output_type -> openim.agent.AdminListCapabilitiesResp
-	264, // 479: openim.agent.Agent.adminListTemplates:output_type -> openim.agent.AdminListTemplatesResp
-	266, // 480: openim.agent.Agent.adminSaveTemplate:output_type -> openim.agent.AdminSaveTemplateResp
-	268, // 481: openim.agent.Agent.adminDeleteTemplate:output_type -> openim.agent.AdminDeleteTemplateResp
-	270, // 482: openim.agent.Agent.adminListTags:output_type -> openim.agent.AdminListTagsResp
-	272, // 483: openim.agent.Agent.adminSaveTag:output_type -> openim.agent.AdminSaveTagResp
-	274, // 484: openim.agent.Agent.adminDeleteTag:output_type -> openim.agent.AdminDeleteTagResp
-	276, // 485: openim.agent.Agent.adminListAgents:output_type -> openim.agent.AdminListAgentsResp
-	279, // 486: openim.agent.Agent.adminGetAgentConfig:output_type -> openim.agent.AdminGetAgentConfigResp
-	285, // 487: openim.agent.Agent.adminUpdateAgent:output_type -> openim.agent.AdminUpdateAgentResp
-	281, // 488: openim.agent.Agent.adminSetAgentMember:output_type -> openim.agent.AdminSetAgentMemberResp
-	283, // 489: openim.agent.Agent.adminRemoveAgentMember:output_type -> openim.agent.AdminRemoveAgentMemberResp
-	287, // 490: openim.agent.Agent.adminDisableAgent:output_type -> openim.agent.AdminDisableAgentResp
-	289, // 491: openim.agent.Agent.adminEnableAgent:output_type -> openim.agent.AdminEnableAgentResp
-	291, // 492: openim.agent.Agent.adminDelistAgent:output_type -> openim.agent.AdminDelistAgentResp
-	293, // 493: openim.agent.Agent.adminRelistAgent:output_type -> openim.agent.AdminRelistAgentResp
-	295, // 494: openim.agent.Agent.adminDeleteAgent:output_type -> openim.agent.AdminDeleteAgentResp
-	297, // 495: openim.agent.Agent.adminRestoreAgent:output_type -> openim.agent.AdminRestoreAgentResp
-	300, // 496: openim.agent.Agent.adminListAudits:output_type -> openim.agent.AdminListAuditsResp
-	302, // 497: openim.agent.Agent.adminExportAudits:output_type -> openim.agent.AdminExportAuditsResp
-	305, // 498: openim.agent.Agent.adminListReviews:output_type -> openim.agent.AdminListReviewsResp
-	307, // 499: openim.agent.Agent.adminGetReview:output_type -> openim.agent.AdminGetReviewResp
-	309, // 500: openim.agent.Agent.adminDecideReview:output_type -> openim.agent.AdminDecideReviewResp
-	313, // 501: openim.agent.Agent.adminDescribeScope:output_type -> openim.agent.AdminDescribeScopeResp
-	311, // 502: openim.agent.Agent.adminScopeOptions:output_type -> openim.agent.AdminScopeOptionsResp
-	315, // 503: openim.agent.Agent.adminListPeopleGroups:output_type -> openim.agent.AdminListPeopleGroupsResp
-	317, // 504: openim.agent.Agent.adminGetPeopleGroup:output_type -> openim.agent.AdminGetPeopleGroupResp
-	319, // 505: openim.agent.Agent.adminListPeopleGroupMembers:output_type -> openim.agent.AdminListPeopleGroupMembersResp
-	321, // 506: openim.agent.Agent.adminListUserPeopleGroups:output_type -> openim.agent.AdminListUserPeopleGroupsResp
-	323, // 507: openim.agent.Agent.adminSavePeopleGroup:output_type -> openim.agent.AdminSavePeopleGroupResp
-	325, // 508: openim.agent.Agent.adminDeletePeopleGroup:output_type -> openim.agent.AdminDeletePeopleGroupResp
-	327, // 509: openim.agent.Agent.adminAddPeopleGroupUsers:output_type -> openim.agent.AdminAddPeopleGroupUsersResp
-	329, // 510: openim.agent.Agent.adminRemovePeopleGroupUsers:output_type -> openim.agent.AdminRemovePeopleGroupUsersResp
-	403, // [403:511] is the sub-list for method output_type
-	295, // [295:403] is the sub-list for method input_type
-	295, // [295:295] is the sub-list for extension type_name
-	295, // [295:295] is the sub-list for extension extendee
-	0,   // [0:295] is the sub-list for field type_name
+	171, // 197: openim.agent.AbsorbSupplementResp.work:type_name -> openim.agent.Work
+	30,  // 198: openim.agent.WorkEvent.status:type_name -> openim.agent.WorkStatus
+	333, // 199: openim.agent.WorkEvent.detail:type_name -> openim.agent.WorkEvent.DetailEntry
+	202, // 200: openim.agent.ListWorkEventsResp.events:type_name -> openim.agent.WorkEvent
+	205, // 201: openim.agent.Feedback.messages:type_name -> openim.agent.FeedbackMessage
+	205, // 202: openim.agent.SubmitFeedbackReq.messages:type_name -> openim.agent.FeedbackMessage
+	206, // 203: openim.agent.SubmitFeedbackResp.feedback:type_name -> openim.agent.Feedback
+	335, // 204: openim.agent.ListFeedbackReq.pagination:type_name -> openim.sdkws.RequestPagination
+	206, // 205: openim.agent.ListFeedbackResp.items:type_name -> openim.agent.Feedback
+	171, // 206: openim.agent.CreateSubWorkResp.work:type_name -> openim.agent.Work
+	171, // 207: openim.agent.ClaimSubWorkResp.work:type_name -> openim.agent.Work
+	171, // 208: openim.agent.ReportSubWorkResp.work:type_name -> openim.agent.Work
+	171, // 209: openim.agent.PublishWorkResp.work:type_name -> openim.agent.Work
+	31,  // 210: openim.agent.GroupMemberSetting.tier:type_name -> openim.agent.GroupTier
+	31,  // 211: openim.agent.GroupSetting.defaultTier:type_name -> openim.agent.GroupTier
+	221, // 212: openim.agent.GroupSetting.members:type_name -> openim.agent.GroupMemberSetting
+	32,  // 213: openim.agent.GroupSetting.publishMode:type_name -> openim.agent.GroupPublishMode
+	222, // 214: openim.agent.GetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
+	31,  // 215: openim.agent.GetGroupSettingResp.myTier:type_name -> openim.agent.GroupTier
+	31,  // 216: openim.agent.SetGroupSettingReq.defaultTier:type_name -> openim.agent.GroupTier
+	221, // 217: openim.agent.SetGroupSettingReq.members:type_name -> openim.agent.GroupMemberSetting
+	32,  // 218: openim.agent.SetGroupSettingReq.publishMode:type_name -> openim.agent.GroupPublishMode
+	222, // 219: openim.agent.SetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
+	32,  // 220: openim.agent.GroupAgent.publishMode:type_name -> openim.agent.GroupPublishMode
+	31,  // 221: openim.agent.GroupAgent.myTier:type_name -> openim.agent.GroupTier
+	35,  // 222: openim.agent.GroupAgent.hostConnection:type_name -> openim.agent.HostConnection
+	228, // 223: openim.agent.ListGroupAgentsResp.agents:type_name -> openim.agent.GroupAgent
+	230, // 224: openim.agent.GetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
+	230, // 225: openim.agent.SetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
+	235, // 226: openim.agent.ListMemoriesResp.memories:type_name -> openim.agent.Memory
+	230, // 227: openim.agent.ListMemoriesResp.setting:type_name -> openim.agent.InstanceSetting
+	235, // 228: openim.agent.SaveMemoryResp.memory:type_name -> openim.agent.Memory
+	235, // 229: openim.agent.UpdateMemoryResp.memory:type_name -> openim.agent.Memory
+	245, // 230: openim.agent.Scope.departments:type_name -> openim.agent.ScopeDepartment
+	245, // 231: openim.agent.PeopleRule.departments:type_name -> openim.agent.ScopeDepartment
+	246, // 232: openim.agent.PeopleGroup.rules:type_name -> openim.agent.PeopleRule
+	23,  // 233: openim.agent.ScopeName.type:type_name -> openim.agent.ScopeItemType
+	23,  // 234: openim.agent.ScopeOption.type:type_name -> openim.agent.ScopeItemType
+	248, // 235: openim.agent.DescribeScopeResp.names:type_name -> openim.agent.ScopeName
+	335, // 236: openim.agent.ScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	249, // 237: openim.agent.ScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
+	88,  // 238: openim.agent.AdminGetCompanySettingResp.setting:type_name -> openim.agent.CompanySettingInfo
+	334, // 239: openim.agent.AdminSetCompanySettingReq.enabled:type_name -> openim.protobuf.BoolValue
+	87,  // 240: openim.agent.AdminSetCompanySettingReq.creatorScope:type_name -> openim.agent.CreatorScope
+	86,  // 241: openim.agent.AdminSetCompanySettingReq.limits:type_name -> openim.agent.AgentLimits
+	335, // 242: openim.agent.AdminListCompanySettingsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	88,  // 243: openim.agent.AdminListCompanySettingsResp.settings:type_name -> openim.agent.CompanySettingInfo
+	8,   // 244: openim.agent.AdminListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
+	335, // 245: openim.agent.AdminListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 246: openim.agent.AdminListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
+	21,  // 247: openim.agent.AdminListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
+	335, // 248: openim.agent.AdminListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	84,  // 249: openim.agent.AdminListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
+	84,  // 250: openim.agent.AdminSaveTemplateReq.template:type_name -> openim.agent.AgentTemplate
+	85,  // 251: openim.agent.AdminListTagsResp.tags:type_name -> openim.agent.AgentTag
+	85,  // 252: openim.agent.AdminSaveTagReq.tag:type_name -> openim.agent.AgentTag
+	3,   // 253: openim.agent.AdminListAgentsReq.status:type_name -> openim.agent.AgentStatus
+	335, // 254: openim.agent.AdminListAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	5,   // 255: openim.agent.AdminListAgentsReq.state:type_name -> openim.agent.AgentState
+	58,  // 256: openim.agent.AdminListAgentsResp.agents:type_name -> openim.agent.AgentListItem
+	279, // 257: openim.agent.AdminListAgentsResp.counts:type_name -> openim.agent.AgentStateCounts
+	48,  // 258: openim.agent.AdminGetAgentConfigResp.agent:type_name -> openim.agent.AgentInfo
+	47,  // 259: openim.agent.AdminGetAgentConfigResp.config:type_name -> openim.agent.AgentConfig
+	55,  // 260: openim.agent.AdminGetAgentConfigResp.release:type_name -> openim.agent.ReleaseInfo
+	60,  // 261: openim.agent.AdminGetAgentConfigResp.members:type_name -> openim.agent.AgentMember
+	61,  // 262: openim.agent.AdminGetAgentConfigResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
+	6,   // 263: openim.agent.AdminSetAgentMemberReq.role:type_name -> openim.agent.MemberRole
+	60,  // 264: openim.agent.AdminSetAgentMemberResp.member:type_name -> openim.agent.AgentMember
+	47,  // 265: openim.agent.AdminUpdateAgentReq.config:type_name -> openim.agent.AgentConfig
+	63,  // 266: openim.agent.AdminUpdateAgentResp.checks:type_name -> openim.agent.CheckResult
+	71,  // 267: openim.agent.AdminUpdateAgentResp.review:type_name -> openim.agent.ReviewInfo
+	55,  // 268: openim.agent.AdminUpdateAgentResp.release:type_name -> openim.agent.ReleaseInfo
+	5,   // 269: openim.agent.AdminEnableAgentResp.state:type_name -> openim.agent.AgentState
+	48,  // 270: openim.agent.AdminRestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
+	24,  // 271: openim.agent.AuditFilter.category:type_name -> openim.agent.AuditCategory
+	25,  // 272: openim.agent.AuditFilter.result:type_name -> openim.agent.AuditResult
+	300, // 273: openim.agent.AdminListAuditsReq.filter:type_name -> openim.agent.AuditFilter
+	335, // 274: openim.agent.AdminListAuditsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	89,  // 275: openim.agent.AdminListAuditsResp.logs:type_name -> openim.agent.AuditLog
+	300, // 276: openim.agent.AdminExportAuditsReq.filter:type_name -> openim.agent.AuditFilter
+	89,  // 277: openim.agent.AdminExportAuditsResp.logs:type_name -> openim.agent.AuditLog
+	26,  // 278: openim.agent.AdminListReviewsReq.statuses:type_name -> openim.agent.ReviewStatus
+	335, // 279: openim.agent.AdminListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	71,  // 280: openim.agent.AdminReviewItem.review:type_name -> openim.agent.ReviewInfo
+	306, // 281: openim.agent.AdminListReviewsResp.reviews:type_name -> openim.agent.AdminReviewItem
+	151, // 282: openim.agent.AdminGetReviewResp.detail:type_name -> openim.agent.GetReviewResp
+	71,  // 283: openim.agent.AdminDecideReviewResp.review:type_name -> openim.agent.ReviewInfo
+	23,  // 284: openim.agent.AdminScopeOptionsReq.type:type_name -> openim.agent.ScopeItemType
+	335, // 285: openim.agent.AdminScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	249, // 286: openim.agent.AdminScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
+	248, // 287: openim.agent.AdminDescribeScopeResp.names:type_name -> openim.agent.ScopeName
+	335, // 288: openim.agent.AdminListPeopleGroupsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	247, // 289: openim.agent.AdminListPeopleGroupsResp.groups:type_name -> openim.agent.PeopleGroup
+	247, // 290: openim.agent.AdminGetPeopleGroupResp.group:type_name -> openim.agent.PeopleGroup
+	335, // 291: openim.agent.AdminListPeopleGroupMembersReq.pagination:type_name -> openim.sdkws.RequestPagination
+	250, // 292: openim.agent.AdminListPeopleGroupMembersResp.members:type_name -> openim.agent.PeopleGroupMember
+	251, // 293: openim.agent.AdminListUserPeopleGroupsResp.groups:type_name -> openim.agent.UserPeopleGroup
+	247, // 294: openim.agent.AdminSavePeopleGroupReq.group:type_name -> openim.agent.PeopleGroup
+	252, // 295: openim.agent.AdminDeletePeopleGroupResp.refs:type_name -> openim.agent.PeopleGroupRef
+	90,  // 296: openim.agent.Agent.getContext:input_type -> openim.agent.GetContextReq
+	92,  // 297: openim.agent.Agent.createAgent:input_type -> openim.agent.CreateAgentReq
+	94,  // 298: openim.agent.Agent.getAgent:input_type -> openim.agent.GetAgentReq
+	96,  // 299: openim.agent.Agent.listMyAgents:input_type -> openim.agent.ListMyAgentsReq
+	98,  // 300: openim.agent.Agent.saveDraft:input_type -> openim.agent.SaveDraftReq
+	100, // 301: openim.agent.Agent.restoreDraft:input_type -> openim.agent.RestoreDraftReq
+	102, // 302: openim.agent.Agent.deleteAgent:input_type -> openim.agent.DeleteAgentReq
+	104, // 303: openim.agent.Agent.restoreAgent:input_type -> openim.agent.RestoreAgentReq
+	106, // 304: openim.agent.Agent.listCapabilities:input_type -> openim.agent.ListCapabilitiesReq
+	108, // 305: openim.agent.Agent.previewRoleImport:input_type -> openim.agent.PreviewRoleImportReq
+	110, // 306: openim.agent.Agent.applyRoleImport:input_type -> openim.agent.ApplyRoleImportReq
+	112, // 307: openim.agent.Agent.listTestRuns:input_type -> openim.agent.ListTestRunsReq
+	114, // 308: openim.agent.Agent.markTestRun:input_type -> openim.agent.MarkTestRunReq
+	118, // 309: openim.agent.Agent.listReleases:input_type -> openim.agent.ListReleasesReq
+	120, // 310: openim.agent.Agent.getSnapshot:input_type -> openim.agent.GetSnapshotReq
+	122, // 311: openim.agent.Agent.submitCheck:input_type -> openim.agent.SubmitCheckReq
+	124, // 312: openim.agent.Agent.listMembers:input_type -> openim.agent.ListMembersReq
+	126, // 313: openim.agent.Agent.setMember:input_type -> openim.agent.SetMemberReq
+	128, // 314: openim.agent.Agent.removeMember:input_type -> openim.agent.RemoveMemberReq
+	130, // 315: openim.agent.Agent.setVisibleScope:input_type -> openim.agent.SetVisibleScopeReq
+	116, // 316: openim.agent.Agent.reportTestRun:input_type -> openim.agent.ReportTestRunReq
+	132, // 317: openim.agent.Agent.listTemplates:input_type -> openim.agent.ListTemplatesReq
+	134, // 318: openim.agent.Agent.getTemplate:input_type -> openim.agent.GetTemplateReq
+	136, // 319: openim.agent.Agent.listTags:input_type -> openim.agent.ListTagsReq
+	138, // 320: openim.agent.Agent.getEligibility:input_type -> openim.agent.GetEligibilityReq
+	140, // 321: openim.agent.Agent.listVersions:input_type -> openim.agent.ListVersionsReq
+	142, // 322: openim.agent.Agent.diffVersion:input_type -> openim.agent.DiffVersionReq
+	144, // 323: openim.agent.Agent.submitReview:input_type -> openim.agent.SubmitReviewReq
+	146, // 324: openim.agent.Agent.withdrawReview:input_type -> openim.agent.WithdrawReviewReq
+	148, // 325: openim.agent.Agent.listReviews:input_type -> openim.agent.ListReviewsReq
+	150, // 326: openim.agent.Agent.getReview:input_type -> openim.agent.GetReviewReq
+	152, // 327: openim.agent.Agent.retryReview:input_type -> openim.agent.RetryReviewReq
+	154, // 328: openim.agent.Agent.listMarket:input_type -> openim.agent.ListMarketReq
+	157, // 329: openim.agent.Agent.listMyInstances:input_type -> openim.agent.ListMyInstancesReq
+	159, // 330: openim.agent.Agent.getMyClone:input_type -> openim.agent.GetMyCloneReq
+	161, // 331: openim.agent.Agent.getInstanceConfig:input_type -> openim.agent.GetInstanceConfigReq
+	253, // 332: openim.agent.Agent.describeScope:input_type -> openim.agent.DescribeScopeReq
+	255, // 333: openim.agent.Agent.scopeOptions:input_type -> openim.agent.ScopeOptionsReq
+	173, // 334: openim.agent.Agent.getWorks:input_type -> openim.agent.GetWorksReq
+	175, // 335: openim.agent.Agent.listWorks:input_type -> openim.agent.ListWorksReq
+	177, // 336: openim.agent.Agent.getWorkStats:input_type -> openim.agent.GetWorkStatsReq
+	180, // 337: openim.agent.Agent.stopWork:input_type -> openim.agent.StopWorkReq
+	203, // 338: openim.agent.Agent.listWorkEvents:input_type -> openim.agent.ListWorkEventsReq
+	207, // 339: openim.agent.Agent.submitFeedback:input_type -> openim.agent.SubmitFeedbackReq
+	209, // 340: openim.agent.Agent.listFeedback:input_type -> openim.agent.ListFeedbackReq
+	211, // 341: openim.agent.Agent.handoffWork:input_type -> openim.agent.HandoffWorkReq
+	213, // 342: openim.agent.Agent.createSubWork:input_type -> openim.agent.CreateSubWorkReq
+	215, // 343: openim.agent.Agent.claimSubWork:input_type -> openim.agent.ClaimSubWorkReq
+	217, // 344: openim.agent.Agent.reportSubWork:input_type -> openim.agent.ReportSubWorkReq
+	219, // 345: openim.agent.Agent.publishWork:input_type -> openim.agent.PublishWorkReq
+	223, // 346: openim.agent.Agent.getGroupSetting:input_type -> openim.agent.GetGroupSettingReq
+	225, // 347: openim.agent.Agent.setGroupSetting:input_type -> openim.agent.SetGroupSettingReq
+	227, // 348: openim.agent.Agent.listGroupAgents:input_type -> openim.agent.ListGroupAgentsReq
+	231, // 349: openim.agent.Agent.getInstanceSetting:input_type -> openim.agent.GetInstanceSettingReq
+	233, // 350: openim.agent.Agent.setInstanceSetting:input_type -> openim.agent.SetInstanceSettingReq
+	236, // 351: openim.agent.Agent.listMemories:input_type -> openim.agent.ListMemoriesReq
+	238, // 352: openim.agent.Agent.saveMemory:input_type -> openim.agent.SaveMemoryReq
+	240, // 353: openim.agent.Agent.updateMemory:input_type -> openim.agent.UpdateMemoryReq
+	242, // 354: openim.agent.Agent.deleteMemories:input_type -> openim.agent.DeleteMemoriesReq
+	163, // 355: openim.agent.Agent.prepareInstance:input_type -> openim.agent.PrepareInstanceReq
+	165, // 356: openim.agent.Agent.bindInstance:input_type -> openim.agent.BindInstanceReq
+	167, // 357: openim.agent.Agent.removeInstance:input_type -> openim.agent.RemoveInstanceReq
+	169, // 358: openim.agent.Agent.getInstanceEligibility:input_type -> openim.agent.GetInstanceEligibilityReq
+	182, // 359: openim.agent.Agent.createWork:input_type -> openim.agent.CreateWorkReq
+	184, // 360: openim.agent.Agent.startWork:input_type -> openim.agent.StartWorkReq
+	186, // 361: openim.agent.Agent.requeueWorks:input_type -> openim.agent.RequeueWorksReq
+	188, // 362: openim.agent.Agent.markInstanceRead:input_type -> openim.agent.MarkInstanceReadReq
+	190, // 363: openim.agent.Agent.checkWork:input_type -> openim.agent.CheckWorkReq
+	192, // 364: openim.agent.Agent.takeWorkByTask:input_type -> openim.agent.TakeWorkByTaskReq
+	194, // 365: openim.agent.Agent.syncWorkByTask:input_type -> openim.agent.SyncWorkByTaskReq
+	196, // 366: openim.agent.Agent.absorbSupplement:input_type -> openim.agent.AbsorbSupplementReq
+	198, // 367: openim.agent.Agent.endGroupWorks:input_type -> openim.agent.EndGroupWorksReq
+	200, // 368: openim.agent.Agent.instancesJoinedGroup:input_type -> openim.agent.InstancesJoinedGroupReq
+	257, // 369: openim.agent.Agent.adminGetCompanySetting:input_type -> openim.agent.AdminGetCompanySettingReq
+	259, // 370: openim.agent.Agent.adminSetCompanySetting:input_type -> openim.agent.AdminSetCompanySettingReq
+	261, // 371: openim.agent.Agent.adminListCompanySettings:input_type -> openim.agent.AdminListCompanySettingsReq
+	263, // 372: openim.agent.Agent.adminListCapabilities:input_type -> openim.agent.AdminListCapabilitiesReq
+	265, // 373: openim.agent.Agent.adminListTemplates:input_type -> openim.agent.AdminListTemplatesReq
+	267, // 374: openim.agent.Agent.adminSaveTemplate:input_type -> openim.agent.AdminSaveTemplateReq
+	269, // 375: openim.agent.Agent.adminDeleteTemplate:input_type -> openim.agent.AdminDeleteTemplateReq
+	271, // 376: openim.agent.Agent.adminListTags:input_type -> openim.agent.AdminListTagsReq
+	273, // 377: openim.agent.Agent.adminSaveTag:input_type -> openim.agent.AdminSaveTagReq
+	275, // 378: openim.agent.Agent.adminDeleteTag:input_type -> openim.agent.AdminDeleteTagReq
+	277, // 379: openim.agent.Agent.adminListAgents:input_type -> openim.agent.AdminListAgentsReq
+	280, // 380: openim.agent.Agent.adminGetAgentConfig:input_type -> openim.agent.AdminGetAgentConfigReq
+	286, // 381: openim.agent.Agent.adminUpdateAgent:input_type -> openim.agent.AdminUpdateAgentReq
+	282, // 382: openim.agent.Agent.adminSetAgentMember:input_type -> openim.agent.AdminSetAgentMemberReq
+	284, // 383: openim.agent.Agent.adminRemoveAgentMember:input_type -> openim.agent.AdminRemoveAgentMemberReq
+	288, // 384: openim.agent.Agent.adminDisableAgent:input_type -> openim.agent.AdminDisableAgentReq
+	290, // 385: openim.agent.Agent.adminEnableAgent:input_type -> openim.agent.AdminEnableAgentReq
+	292, // 386: openim.agent.Agent.adminDelistAgent:input_type -> openim.agent.AdminDelistAgentReq
+	294, // 387: openim.agent.Agent.adminRelistAgent:input_type -> openim.agent.AdminRelistAgentReq
+	296, // 388: openim.agent.Agent.adminDeleteAgent:input_type -> openim.agent.AdminDeleteAgentReq
+	298, // 389: openim.agent.Agent.adminRestoreAgent:input_type -> openim.agent.AdminRestoreAgentReq
+	301, // 390: openim.agent.Agent.adminListAudits:input_type -> openim.agent.AdminListAuditsReq
+	303, // 391: openim.agent.Agent.adminExportAudits:input_type -> openim.agent.AdminExportAuditsReq
+	305, // 392: openim.agent.Agent.adminListReviews:input_type -> openim.agent.AdminListReviewsReq
+	308, // 393: openim.agent.Agent.adminGetReview:input_type -> openim.agent.AdminGetReviewReq
+	310, // 394: openim.agent.Agent.adminDecideReview:input_type -> openim.agent.AdminDecideReviewReq
+	314, // 395: openim.agent.Agent.adminDescribeScope:input_type -> openim.agent.AdminDescribeScopeReq
+	312, // 396: openim.agent.Agent.adminScopeOptions:input_type -> openim.agent.AdminScopeOptionsReq
+	316, // 397: openim.agent.Agent.adminListPeopleGroups:input_type -> openim.agent.AdminListPeopleGroupsReq
+	318, // 398: openim.agent.Agent.adminGetPeopleGroup:input_type -> openim.agent.AdminGetPeopleGroupReq
+	320, // 399: openim.agent.Agent.adminListPeopleGroupMembers:input_type -> openim.agent.AdminListPeopleGroupMembersReq
+	322, // 400: openim.agent.Agent.adminListUserPeopleGroups:input_type -> openim.agent.AdminListUserPeopleGroupsReq
+	324, // 401: openim.agent.Agent.adminSavePeopleGroup:input_type -> openim.agent.AdminSavePeopleGroupReq
+	326, // 402: openim.agent.Agent.adminDeletePeopleGroup:input_type -> openim.agent.AdminDeletePeopleGroupReq
+	328, // 403: openim.agent.Agent.adminAddPeopleGroupUsers:input_type -> openim.agent.AdminAddPeopleGroupUsersReq
+	330, // 404: openim.agent.Agent.adminRemovePeopleGroupUsers:input_type -> openim.agent.AdminRemovePeopleGroupUsersReq
+	91,  // 405: openim.agent.Agent.getContext:output_type -> openim.agent.GetContextResp
+	93,  // 406: openim.agent.Agent.createAgent:output_type -> openim.agent.CreateAgentResp
+	95,  // 407: openim.agent.Agent.getAgent:output_type -> openim.agent.GetAgentResp
+	97,  // 408: openim.agent.Agent.listMyAgents:output_type -> openim.agent.ListMyAgentsResp
+	99,  // 409: openim.agent.Agent.saveDraft:output_type -> openim.agent.SaveDraftResp
+	101, // 410: openim.agent.Agent.restoreDraft:output_type -> openim.agent.RestoreDraftResp
+	103, // 411: openim.agent.Agent.deleteAgent:output_type -> openim.agent.DeleteAgentResp
+	105, // 412: openim.agent.Agent.restoreAgent:output_type -> openim.agent.RestoreAgentResp
+	107, // 413: openim.agent.Agent.listCapabilities:output_type -> openim.agent.ListCapabilitiesResp
+	109, // 414: openim.agent.Agent.previewRoleImport:output_type -> openim.agent.PreviewRoleImportResp
+	111, // 415: openim.agent.Agent.applyRoleImport:output_type -> openim.agent.ApplyRoleImportResp
+	113, // 416: openim.agent.Agent.listTestRuns:output_type -> openim.agent.ListTestRunsResp
+	115, // 417: openim.agent.Agent.markTestRun:output_type -> openim.agent.MarkTestRunResp
+	119, // 418: openim.agent.Agent.listReleases:output_type -> openim.agent.ListReleasesResp
+	121, // 419: openim.agent.Agent.getSnapshot:output_type -> openim.agent.GetSnapshotResp
+	123, // 420: openim.agent.Agent.submitCheck:output_type -> openim.agent.SubmitCheckResp
+	125, // 421: openim.agent.Agent.listMembers:output_type -> openim.agent.ListMembersResp
+	127, // 422: openim.agent.Agent.setMember:output_type -> openim.agent.SetMemberResp
+	129, // 423: openim.agent.Agent.removeMember:output_type -> openim.agent.RemoveMemberResp
+	131, // 424: openim.agent.Agent.setVisibleScope:output_type -> openim.agent.SetVisibleScopeResp
+	117, // 425: openim.agent.Agent.reportTestRun:output_type -> openim.agent.ReportTestRunResp
+	133, // 426: openim.agent.Agent.listTemplates:output_type -> openim.agent.ListTemplatesResp
+	135, // 427: openim.agent.Agent.getTemplate:output_type -> openim.agent.GetTemplateResp
+	137, // 428: openim.agent.Agent.listTags:output_type -> openim.agent.ListTagsResp
+	139, // 429: openim.agent.Agent.getEligibility:output_type -> openim.agent.GetEligibilityResp
+	141, // 430: openim.agent.Agent.listVersions:output_type -> openim.agent.ListVersionsResp
+	143, // 431: openim.agent.Agent.diffVersion:output_type -> openim.agent.DiffVersionResp
+	145, // 432: openim.agent.Agent.submitReview:output_type -> openim.agent.SubmitReviewResp
+	147, // 433: openim.agent.Agent.withdrawReview:output_type -> openim.agent.WithdrawReviewResp
+	149, // 434: openim.agent.Agent.listReviews:output_type -> openim.agent.ListReviewsResp
+	151, // 435: openim.agent.Agent.getReview:output_type -> openim.agent.GetReviewResp
+	153, // 436: openim.agent.Agent.retryReview:output_type -> openim.agent.RetryReviewResp
+	156, // 437: openim.agent.Agent.listMarket:output_type -> openim.agent.ListMarketResp
+	158, // 438: openim.agent.Agent.listMyInstances:output_type -> openim.agent.ListMyInstancesResp
+	160, // 439: openim.agent.Agent.getMyClone:output_type -> openim.agent.GetMyCloneResp
+	162, // 440: openim.agent.Agent.getInstanceConfig:output_type -> openim.agent.GetInstanceConfigResp
+	254, // 441: openim.agent.Agent.describeScope:output_type -> openim.agent.DescribeScopeResp
+	256, // 442: openim.agent.Agent.scopeOptions:output_type -> openim.agent.ScopeOptionsResp
+	174, // 443: openim.agent.Agent.getWorks:output_type -> openim.agent.GetWorksResp
+	176, // 444: openim.agent.Agent.listWorks:output_type -> openim.agent.ListWorksResp
+	178, // 445: openim.agent.Agent.getWorkStats:output_type -> openim.agent.GetWorkStatsResp
+	181, // 446: openim.agent.Agent.stopWork:output_type -> openim.agent.StopWorkResp
+	204, // 447: openim.agent.Agent.listWorkEvents:output_type -> openim.agent.ListWorkEventsResp
+	208, // 448: openim.agent.Agent.submitFeedback:output_type -> openim.agent.SubmitFeedbackResp
+	210, // 449: openim.agent.Agent.listFeedback:output_type -> openim.agent.ListFeedbackResp
+	212, // 450: openim.agent.Agent.handoffWork:output_type -> openim.agent.HandoffWorkResp
+	214, // 451: openim.agent.Agent.createSubWork:output_type -> openim.agent.CreateSubWorkResp
+	216, // 452: openim.agent.Agent.claimSubWork:output_type -> openim.agent.ClaimSubWorkResp
+	218, // 453: openim.agent.Agent.reportSubWork:output_type -> openim.agent.ReportSubWorkResp
+	220, // 454: openim.agent.Agent.publishWork:output_type -> openim.agent.PublishWorkResp
+	224, // 455: openim.agent.Agent.getGroupSetting:output_type -> openim.agent.GetGroupSettingResp
+	226, // 456: openim.agent.Agent.setGroupSetting:output_type -> openim.agent.SetGroupSettingResp
+	229, // 457: openim.agent.Agent.listGroupAgents:output_type -> openim.agent.ListGroupAgentsResp
+	232, // 458: openim.agent.Agent.getInstanceSetting:output_type -> openim.agent.GetInstanceSettingResp
+	234, // 459: openim.agent.Agent.setInstanceSetting:output_type -> openim.agent.SetInstanceSettingResp
+	237, // 460: openim.agent.Agent.listMemories:output_type -> openim.agent.ListMemoriesResp
+	239, // 461: openim.agent.Agent.saveMemory:output_type -> openim.agent.SaveMemoryResp
+	241, // 462: openim.agent.Agent.updateMemory:output_type -> openim.agent.UpdateMemoryResp
+	243, // 463: openim.agent.Agent.deleteMemories:output_type -> openim.agent.DeleteMemoriesResp
+	164, // 464: openim.agent.Agent.prepareInstance:output_type -> openim.agent.PrepareInstanceResp
+	166, // 465: openim.agent.Agent.bindInstance:output_type -> openim.agent.BindInstanceResp
+	168, // 466: openim.agent.Agent.removeInstance:output_type -> openim.agent.RemoveInstanceResp
+	170, // 467: openim.agent.Agent.getInstanceEligibility:output_type -> openim.agent.GetInstanceEligibilityResp
+	183, // 468: openim.agent.Agent.createWork:output_type -> openim.agent.CreateWorkResp
+	185, // 469: openim.agent.Agent.startWork:output_type -> openim.agent.StartWorkResp
+	187, // 470: openim.agent.Agent.requeueWorks:output_type -> openim.agent.RequeueWorksResp
+	189, // 471: openim.agent.Agent.markInstanceRead:output_type -> openim.agent.MarkInstanceReadResp
+	191, // 472: openim.agent.Agent.checkWork:output_type -> openim.agent.CheckWorkResp
+	193, // 473: openim.agent.Agent.takeWorkByTask:output_type -> openim.agent.TakeWorkByTaskResp
+	195, // 474: openim.agent.Agent.syncWorkByTask:output_type -> openim.agent.SyncWorkByTaskResp
+	197, // 475: openim.agent.Agent.absorbSupplement:output_type -> openim.agent.AbsorbSupplementResp
+	199, // 476: openim.agent.Agent.endGroupWorks:output_type -> openim.agent.EndGroupWorksResp
+	201, // 477: openim.agent.Agent.instancesJoinedGroup:output_type -> openim.agent.InstancesJoinedGroupResp
+	258, // 478: openim.agent.Agent.adminGetCompanySetting:output_type -> openim.agent.AdminGetCompanySettingResp
+	260, // 479: openim.agent.Agent.adminSetCompanySetting:output_type -> openim.agent.AdminSetCompanySettingResp
+	262, // 480: openim.agent.Agent.adminListCompanySettings:output_type -> openim.agent.AdminListCompanySettingsResp
+	264, // 481: openim.agent.Agent.adminListCapabilities:output_type -> openim.agent.AdminListCapabilitiesResp
+	266, // 482: openim.agent.Agent.adminListTemplates:output_type -> openim.agent.AdminListTemplatesResp
+	268, // 483: openim.agent.Agent.adminSaveTemplate:output_type -> openim.agent.AdminSaveTemplateResp
+	270, // 484: openim.agent.Agent.adminDeleteTemplate:output_type -> openim.agent.AdminDeleteTemplateResp
+	272, // 485: openim.agent.Agent.adminListTags:output_type -> openim.agent.AdminListTagsResp
+	274, // 486: openim.agent.Agent.adminSaveTag:output_type -> openim.agent.AdminSaveTagResp
+	276, // 487: openim.agent.Agent.adminDeleteTag:output_type -> openim.agent.AdminDeleteTagResp
+	278, // 488: openim.agent.Agent.adminListAgents:output_type -> openim.agent.AdminListAgentsResp
+	281, // 489: openim.agent.Agent.adminGetAgentConfig:output_type -> openim.agent.AdminGetAgentConfigResp
+	287, // 490: openim.agent.Agent.adminUpdateAgent:output_type -> openim.agent.AdminUpdateAgentResp
+	283, // 491: openim.agent.Agent.adminSetAgentMember:output_type -> openim.agent.AdminSetAgentMemberResp
+	285, // 492: openim.agent.Agent.adminRemoveAgentMember:output_type -> openim.agent.AdminRemoveAgentMemberResp
+	289, // 493: openim.agent.Agent.adminDisableAgent:output_type -> openim.agent.AdminDisableAgentResp
+	291, // 494: openim.agent.Agent.adminEnableAgent:output_type -> openim.agent.AdminEnableAgentResp
+	293, // 495: openim.agent.Agent.adminDelistAgent:output_type -> openim.agent.AdminDelistAgentResp
+	295, // 496: openim.agent.Agent.adminRelistAgent:output_type -> openim.agent.AdminRelistAgentResp
+	297, // 497: openim.agent.Agent.adminDeleteAgent:output_type -> openim.agent.AdminDeleteAgentResp
+	299, // 498: openim.agent.Agent.adminRestoreAgent:output_type -> openim.agent.AdminRestoreAgentResp
+	302, // 499: openim.agent.Agent.adminListAudits:output_type -> openim.agent.AdminListAuditsResp
+	304, // 500: openim.agent.Agent.adminExportAudits:output_type -> openim.agent.AdminExportAuditsResp
+	307, // 501: openim.agent.Agent.adminListReviews:output_type -> openim.agent.AdminListReviewsResp
+	309, // 502: openim.agent.Agent.adminGetReview:output_type -> openim.agent.AdminGetReviewResp
+	311, // 503: openim.agent.Agent.adminDecideReview:output_type -> openim.agent.AdminDecideReviewResp
+	315, // 504: openim.agent.Agent.adminDescribeScope:output_type -> openim.agent.AdminDescribeScopeResp
+	313, // 505: openim.agent.Agent.adminScopeOptions:output_type -> openim.agent.AdminScopeOptionsResp
+	317, // 506: openim.agent.Agent.adminListPeopleGroups:output_type -> openim.agent.AdminListPeopleGroupsResp
+	319, // 507: openim.agent.Agent.adminGetPeopleGroup:output_type -> openim.agent.AdminGetPeopleGroupResp
+	321, // 508: openim.agent.Agent.adminListPeopleGroupMembers:output_type -> openim.agent.AdminListPeopleGroupMembersResp
+	323, // 509: openim.agent.Agent.adminListUserPeopleGroups:output_type -> openim.agent.AdminListUserPeopleGroupsResp
+	325, // 510: openim.agent.Agent.adminSavePeopleGroup:output_type -> openim.agent.AdminSavePeopleGroupResp
+	327, // 511: openim.agent.Agent.adminDeletePeopleGroup:output_type -> openim.agent.AdminDeletePeopleGroupResp
+	329, // 512: openim.agent.Agent.adminAddPeopleGroupUsers:output_type -> openim.agent.AdminAddPeopleGroupUsersResp
+	331, // 513: openim.agent.Agent.adminRemovePeopleGroupUsers:output_type -> openim.agent.AdminRemovePeopleGroupUsersResp
+	405, // [405:514] is the sub-list for method output_type
+	296, // [296:405] is the sub-list for method input_type
+	296, // [296:296] is the sub-list for extension type_name
+	296, // [296:296] is the sub-list for extension extendee
+	0,   // [0:296] is the sub-list for field type_name
 }
 
 func init() { file_agent_agent_proto_init() }
@@ -24676,7 +24837,7 @@ func file_agent_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_agent_proto_rawDesc), len(file_agent_agent_proto_rawDesc)),
 			NumEnums:      36,
-			NumMessages:   296,
+			NumMessages:   298,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

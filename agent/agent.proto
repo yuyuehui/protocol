@@ -1510,6 +1510,8 @@ message WorkSupplement {
   string messageID = 1; // 补充消息的 serverMsgID
   string taskID = 2;    // 执行电脑开始处理这条补充后的 215 任务
   int64 createTime = 3;
+  // 执行端已把这条补充并进正在运行的主任务（absorbSupplement，2026-12-11）：不另开 215，随主任务一起结束
+  bool absorbed = 4;
 }
 
 // 用户端：查工作。私聊里的工作只有发起人、雇佣人能看；群里的工作现在的群成员都能看。看不了的、找不到的不返回
@@ -1683,6 +1685,26 @@ message SyncWorkByTaskReq {
   string taskID = 2;
 }
 message SyncWorkByTaskResp {}
+
+// 执行端把同批的补充并进了正在运行的主任务（2026-12-11，配合发送批次 sendBatch）：网关动作 assistant.work.absorb 经 im-server API 调
+// （不开 HTTP 路由）。桌面端一次发送拆成多条时，同批后到的消息作为主工作的补充下发；执行端确认它已经进了主任务的同一次模型输入，
+// 就不给它开 215，调这个接口结掉它：之后算工作状态、结案、补派都把它当随主任务结束，不再算等着处理，也不再补派。
+// 校验：tokenHash 是这份工作的令牌（必须带）；sourceMsgID 是这份工作的补充；taskID 是这份工作的主任务。
+// 同一条补充重复调用照样成功；并进主任务以后这条补充不能再单独开任务（checkWork 开任务按 no_work 拒绝）。
+message AbsorbSupplementReq {
+  string botID = 1;
+  string workID = 2;      // 主工作（补充下发时 data.work.workID）
+  string sourceMsgID = 3; // 被合并的补充消息的 serverMsgID
+  string taskID = 4;      // 主任务的 215 taskID
+  string tokenHash = 5;   // 网关带来的工作令牌摘要
+}
+message AbsorbSupplementResp {
+  Work work = 1;
+  // 空：已合并（重复调用也是空）。不成功时执行端照常给这条补充开卡处理：
+  // supplement_revoked 补充已被撤回；supplement_opened 补充已有独立任务；work_ended 工作已结束；
+  // token_invalid 令牌不对；no_work 工作、补充、主任务对不上
+  string reason = 2;
+}
 
 // 实例出群、群解散、发起人退群时群服务调（不开 HTTP 路由）：群里没结束的工作结束为未完成，已结束、还没选发不发的按不发定下来；
 // 实例出群、群解散时删掉这些实例的群设置
@@ -2599,6 +2621,7 @@ service Agent {
   rpc checkWork(CheckWorkReq) returns (CheckWorkResp);
   rpc takeWorkByTask(TakeWorkByTaskReq) returns (TakeWorkByTaskResp);
   rpc syncWorkByTask(SyncWorkByTaskReq) returns (SyncWorkByTaskResp);
+  rpc absorbSupplement(AbsorbSupplementReq) returns (AbsorbSupplementResp);
   rpc endGroupWorks(EndGroupWorksReq) returns (EndGroupWorksResp);
   rpc instancesJoinedGroup(InstancesJoinedGroupReq) returns (InstancesJoinedGroupResp);
 
