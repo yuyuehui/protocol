@@ -34,6 +34,13 @@ func (x *CreateAgentReq) Check() error {
 	return nil
 }
 
+func (x *ListInstanceToolsReq) Check() error {
+	if x.InstanceID == "" {
+		return errors.New("instanceID is empty")
+	}
+	return nil
+}
+
 func (x *GetAgentReq) Check() error {
 	if x.AgentID == "" {
 		return errAgentIDEmpty

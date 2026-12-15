@@ -428,6 +428,7 @@ message AgentInfo {
   int64 updateTime = 15;
   int64 deleteTime = 16;
   int64 purgeTime = 17; // 删除后到这个时间彻底清理
+  AgentRunner runner = 18; // 由谁运行
 }
 
 // 当前用户能做什么。负责人全有（删除、恢复只限没上架过的）；协作者有 view、edit、test、submit
@@ -735,6 +736,7 @@ message AgentProfile {
   bool groupUse = 12;                           // 能拉进群
   repeated string ownerIDs = 13;                // 负责人，不在可见范围的人也给，方便联系
   string versionNote = 14;                      // 这个版本的更新说明：提交审核时写的说明，没写为空。员工档案和我的数字员工列表才带
+  AgentRunner runner = 15;                      // 由谁运行，市场、员工列表、档案按它加角标
 }
 
 // 档案里的一项能力，不给工具明细和开放字段
@@ -932,6 +934,12 @@ message GetContextResp {
   int32 personalLimit = 5; // 0 表示不限
   int32 companyCount = 6;
   int32 companyLimit = 7;  // 0 表示不限
+  // 本人现在能不能用 Claw 运行方（建 Claw 员工、从 Claw 市场雇佣）：当前环境配了 Claw 服务，且本人在 Claw 有身份。企业没开通时不给。
+  // 不能用时 clawReason 是原因：claw_off 当前环境没有 Claw；no_work_code 没有工号；not_opened 账号暂未开通 Claw（Claw 认不出这个人、
+  // 不让用，所在组织没开通）；unavailable 暂时查不了（含这边的应用配置有问题），稍后再试。VeBuddy 能不能用看本人有没有开启 VeBuddy，由客户端判断。
+  // 创建页按两者显示「由谁运行」：两个都能用时给选项（默认 Claw），只有一个时直接用它，都不能用时说明原因
+  bool claw = 8;
+  string clawReason = 9;
 }
 
 message CreateAgentReq {
@@ -941,6 +949,9 @@ message CreateAgentReq {
   reserved 4, 5;
   reserved "serviceID", "serviceVersion";
   string expertID = 6;       // 起点是专家时必填，能力中心的专家 ID
+  // 由谁运行，建好后不能改。没选的按 VeBuddy（老客户端不带）；Claw 在赛维 Claw 建员工，要本人能用 Claw（见 GetContextResp.claw），
+  // 起点不能是专家
+  AgentRunner runner = 7;
 }
 message CreateAgentResp {
   AgentInfo agent = 1;
@@ -1331,7 +1342,9 @@ message ListMarketResp {
   repeated MarketItem items = 2;
 }
 
-// 我雇佣的，不含已移除的，新的在前
+// 我雇佣的，不含已移除的，新的在前。从星云 Claw 雇的员工，列的时候向 Claw 查实例现在的名称和启停（2026-12-14，同一实例 30 秒内
+// 只查一次，查不到、查失败的照原样）：在 Claw 改了名的 profile.name 为新名称（账号昵称也跟着换），在 Claw 停用的 state 为 disabled，
+// 在 Claw 解雇的按移除雇佣处理（账号注销）、不再列出
 message ListMyInstancesReq {}
 message ListMyInstancesResp {
   repeated MyInstance items = 1;
@@ -1905,6 +1918,14 @@ enum HostConnection {
   HOST_CONNECTION_UNSPECIFIED = 0;
   HOST_CONNECTION_CONNECTED = 1;
   HOST_CONNECTION_DISCONNECTED = 2;
+}
+
+// 员工由谁运行（2026-12-15，见《数字员工：VeBuddy 与 Claw 过渡共存方案》）：VeBuddy 员工在使用者自己的电脑上运行，
+// Claw 员工在赛维 Claw 云端运行。创建时选一次，建好后用户不能改；没有运行方的存量员工、分身按 VeBuddy，从 Claw 市场雇的是 Claw
+enum AgentRunner {
+  AGENT_RUNNER_UNSPECIFIED = 0; // 只在创建请求里出现：没选的按 VeBuddy
+  AGENT_RUNNER_VEBUDDY = 1;
+  AGENT_RUNNER_CLAW = 2;
 }
 
 message GroupAgent {
@@ -2525,6 +2546,21 @@ message AdminRemovePeopleGroupUsersResp {
   repeated string stillMatched = 2;
 }
 
+// 雇佣人查自己雇的员工现在能用的工具（2026-12-14，星云 Claw 执行的员工，Claw 实时给出）。只有雇佣人能查；
+// 不是 Claw 执行的员工 claw 为 false、tools 为空（这类员工的能力看 getInstanceConfig、员工档案）
+message ListInstanceToolsReq {
+  string instanceID = 1;
+}
+message InstanceTool {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+message ListInstanceToolsResp {
+  bool claw = 1;
+  repeated InstanceTool tools = 2;
+}
+
 service Agent {
   // 用户端
   rpc getContext(GetContextReq) returns (GetContextResp);
@@ -2561,6 +2597,7 @@ service Agent {
   rpc retryReview(RetryReviewReq) returns (RetryReviewResp);
   rpc listMarket(ListMarketReq) returns (ListMarketResp);
   rpc listMyInstances(ListMyInstancesReq) returns (ListMyInstancesResp);
+  rpc listInstanceTools(ListInstanceToolsReq) returns (ListInstanceToolsResp);
   rpc getMyClone(GetMyCloneReq) returns (GetMyCloneResp);
   rpc getInstanceConfig(GetInstanceConfigReq) returns (GetInstanceConfigResp);
   rpc describeScope(DescribeScopeReq) returns (DescribeScopeResp);
