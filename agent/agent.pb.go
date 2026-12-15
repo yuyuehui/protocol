@@ -442,6 +442,10 @@ const (
 	CapabilityType_CAPABILITY_TYPE_SKILL       CapabilityType = 2
 	CapabilityType_CAPABILITY_TYPE_MCP         CapabilityType = 3
 	CapabilityType_CAPABILITY_TYPE_EMPLOYEE    CapabilityType = 5 // 引用别的数字员工，catalogID 是员工 ID
+	// 下面三种只有 Claw 员工有（2026-12-15，赛维 Claw 的模板候选），catalogID 见 ListCapabilitiesReq.agentID；VeBuddy 员工不收
+	CapabilityType_CAPABILITY_TYPE_WORKFLOW  CapabilityType = 6 // 工作流，catalogID 为 claw:<工作流应用 ID>
+	CapabilityType_CAPABILITY_TYPE_TOOL      CapabilityType = 7 // 工具，catalogID 为 claw:<工具唯一编码>
+	CapabilityType_CAPABILITY_TYPE_KNOWLEDGE CapabilityType = 8 // 知识库、知识空间，catalogID 为 claw:<knowledges|spaces|dataset_ids>:<ID>
 )
 
 // Enum value maps for CapabilityType.
@@ -451,12 +455,18 @@ var (
 		2: "CAPABILITY_TYPE_SKILL",
 		3: "CAPABILITY_TYPE_MCP",
 		5: "CAPABILITY_TYPE_EMPLOYEE",
+		6: "CAPABILITY_TYPE_WORKFLOW",
+		7: "CAPABILITY_TYPE_TOOL",
+		8: "CAPABILITY_TYPE_KNOWLEDGE",
 	}
 	CapabilityType_value = map[string]int32{
 		"CAPABILITY_TYPE_UNSPECIFIED": 0,
 		"CAPABILITY_TYPE_SKILL":       2,
 		"CAPABILITY_TYPE_MCP":         3,
 		"CAPABILITY_TYPE_EMPLOYEE":    5,
+		"CAPABILITY_TYPE_WORKFLOW":    6,
+		"CAPABILITY_TYPE_TOOL":        7,
+		"CAPABILITY_TYPE_KNOWLEDGE":   8,
 	}
 )
 
@@ -2943,12 +2953,12 @@ type AgentConfig struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Name               string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name"`
 	Intro              string                 `protobuf:"bytes,2,opt,name=intro,proto3" json:"intro"`
-	TagIDs             []string               `protobuf:"bytes,3,rep,name=tagIDs,proto3" json:"tagIDs"`
+	TagIDs             []string               `protobuf:"bytes,3,rep,name=tagIDs,proto3" json:"tagIDs"` // Claw 员工是 Claw 的模板标签 claw:<scene|capability>:<标签 ID>（见 ListTagsReq.agentID），和草稿一起存
 	Role               *RoleSetting           `protobuf:"bytes,4,opt,name=role,proto3" json:"role"`
 	Opening            string                 `protobuf:"bytes,5,opt,name=opening,proto3" json:"opening"`
 	SuggestedQuestions []string               `protobuf:"bytes,6,rep,name=suggestedQuestions,proto3" json:"suggestedQuestions"`
-	Capabilities       []*CapabilityRef       `protobuf:"bytes,9,rep,name=capabilities,proto3" json:"capabilities"`
-	Knowledge          []*KnowledgeRef        `protobuf:"bytes,10,rep,name=knowledge,proto3" json:"knowledge"`
+	Capabilities       []*CapabilityRef       `protobuf:"bytes,9,rep,name=capabilities,proto3" json:"capabilities"` // Claw 员工的知识也在这里（CAPABILITY_TYPE_KNOWLEDGE）；存草稿时读到的要原样带回，包括不认识的类型，没带的算去掉
+	Knowledge          []*KnowledgeRef        `protobuf:"bytes,10,rep,name=knowledge,proto3" json:"knowledge"`      // Claw 员工没有
 	Memory             *MemorySetting         `protobuf:"bytes,11,opt,name=memory,proto3" json:"memory"`
 	Usage              *UsageSetting          `protobuf:"bytes,12,opt,name=usage,proto3" json:"usage"`
 	Imports            []*RoleImport          `protobuf:"bytes,13,rep,name=imports,proto3" json:"imports"`
@@ -4312,11 +4322,13 @@ func (x *AgentMember) GetValid() bool {
 
 // 可见范围：谁能在市场看到、雇佣。不跟版本走，保存立即生效
 type VisibleScopeInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope"`
-	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision"` // 没设置过为 0
-	UpdatedBy     string                 `protobuf:"bytes,3,opt,name=updatedBy,proto3" json:"updatedBy"`
-	UpdateTime    int64                  `protobuf:"varint,4,opt,name=updateTime,proto3" json:"updateTime"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Scope      *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope"`
+	Revision   int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision"` // 没设置过为 0
+	UpdatedBy  string                 `protobuf:"bytes,3,opt,name=updatedBy,proto3" json:"updatedBy"`
+	UpdateTime int64                  `protobuf:"varint,4,opt,name=updateTime,proto3" json:"updateTime"`
+	// Claw 员工（2026-12-15）：保存的范围还没随提交审核交给 Claw。Claw 的可用范围跟着每次提交审核定下，改了要重新提交审核才生效
+	PendingSubmit bool `protobuf:"varint,5,opt,name=pendingSubmit,proto3" json:"pendingSubmit"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4377,6 +4389,13 @@ func (x *VisibleScopeInfo) GetUpdateTime() int64 {
 		return x.UpdateTime
 	}
 	return 0
+}
+
+func (x *VisibleScopeInfo) GetPendingSubmit() bool {
+	if x != nil {
+		return x.PendingSubmit
+	}
+	return false
 }
 
 type CheckIssue struct {
@@ -6761,6 +6780,7 @@ type AgentTag struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name"`
 	Sort          int32                  `protobuf:"varint,3,opt,name=sort,proto3" json:"sort"`
 	CreateTime    int64                  `protobuf:"varint,4,opt,name=createTime,proto3" json:"createTime"`
+	Category      string                 `protobuf:"bytes,5,opt,name=category,proto3" json:"category"` // 只有 Claw 的标签带：scene 场景、capability 能力
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6821,6 +6841,13 @@ func (x *AgentTag) GetCreateTime() int64 {
 		return x.CreateTime
 	}
 	return 0
+}
+
+func (x *AgentTag) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
 }
 
 type AgentLimits struct {
@@ -8229,8 +8256,9 @@ type ListCapabilitiesReq struct {
 	Type       CapabilityType           `protobuf:"varint,1,opt,name=type,proto3,enum=openim.agent.CapabilityType" json:"type"`
 	Keyword    string                   `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword"`
 	Pagination *sdkws.RequestPagination `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination"`
-	// 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的目录——技能、MCP 是本人在 Claw 能选的技能、连接器，catalogID 为
-	// claw:<技能 ID>、claw:<连接器编码>，别的类型没有；不带、VeBuddy 员工照旧列能力中心的
+	// 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的模板候选（按本人权限、模板挂载资格过滤）——技能、MCP（连接器）、
+	// 工作流、工具、知识，catalogID 为 claw:<技能 ID>、claw:<连接器编码>、claw:<工作流应用 ID>、claw:<工具唯一编码>、
+	// claw:<knowledges|spaces|dataset_ids>:<ID>，引用员工没有；不带、VeBuddy 员工照旧列能力中心的
 	AgentID       string `protobuf:"bytes,4,opt,name=agentID,proto3" json:"agentID"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9800,6 +9828,7 @@ type SetVisibleScopeResp struct {
 	AffectedHirers int64                  `protobuf:"varint,4,opt,name=affectedHirers,proto3" json:"affectedHirers"` // 已雇佣、会失去使用资格的人数
 	NeedsReview    bool                   `protobuf:"varint,5,opt,name=needsReview,proto3" json:"needsReview"`       // 私人员工范围里有负责人以外的人：要人工审核通过别人才能用。dryRun 也给
 	Review         *ReviewInfo            `protobuf:"bytes,6,opt,name=review,proto3" json:"review"`                  // needsReview 且保存了时：待审核的单，自动提交的或原来就有的
+	PendingSubmit  bool                   `protobuf:"varint,7,opt,name=pendingSubmit,proto3" json:"pendingSubmit"`   // Claw 员工：范围要重新提交审核才生效（同 VisibleScopeInfo.pendingSubmit）。dryRun 也给
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -9874,6 +9903,13 @@ func (x *SetVisibleScopeResp) GetReview() *ReviewInfo {
 		return x.Review
 	}
 	return nil
+}
+
+func (x *SetVisibleScopeResp) GetPendingSubmit() bool {
+	if x != nil {
+		return x.PendingSubmit
+	}
+	return false
 }
 
 type ListTemplatesReq struct {
@@ -10077,7 +10113,10 @@ func (x *GetTemplateResp) GetTemplate() *AgentTemplate {
 }
 
 type ListTagsReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 给哪个员工选标签（2026-12-15）：Claw 员工列赛维 Claw 的模板标签（场景、能力两组，每组最多选 12 个），
+	// tagID 为 claw:<scene|capability>:<标签 ID>，带 category；不带、VeBuddy 员工照旧列后台配的标签
+	AgentID       string `protobuf:"bytes,1,opt,name=agentID,proto3" json:"agentID"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10110,6 +10149,13 @@ func (x *ListTagsReq) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListTagsReq.ProtoReflect.Descriptor instead.
 func (*ListTagsReq) Descriptor() ([]byte, []int) {
 	return file_agent_agent_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *ListTagsReq) GetAgentID() string {
+	if x != nil {
+		return x.AgentID
+	}
+	return ""
 }
 
 type ListTagsResp struct {
@@ -22277,14 +22323,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\n" +
 	"updateTime\x18\x05 \x01(\x03R\n" +
 	"updateTime\x12\x14\n" +
-	"\x05valid\x18\x06 \x01(\bR\x05valid\"\x97\x01\n" +
+	"\x05valid\x18\x06 \x01(\bR\x05valid\"\xbd\x01\n" +
 	"\x10VisibleScopeInfo\x12)\n" +
 	"\x05scope\x18\x01 \x01(\v2\x13.openim.agent.ScopeR\x05scope\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1c\n" +
 	"\tupdatedBy\x18\x03 \x01(\tR\tupdatedBy\x12\x1e\n" +
 	"\n" +
 	"updateTime\x18\x04 \x01(\x03R\n" +
-	"updateTime\"\xad\x01\n" +
+	"updateTime\x12$\n" +
+	"\rpendingSubmit\x18\x05 \x01(\bR\rpendingSubmit\"\xad\x01\n" +
 	"\n" +
 	"CheckIssue\x12+\n" +
 	"\x04item\x18\x01 \x01(\x0e2\x17.openim.agent.CheckItemR\x04item\x12.\n" +
@@ -22551,14 +22598,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"createTime\x12\x1e\n" +
 	"\n" +
 	"updateTime\x18\x0e \x01(\x03R\n" +
-	"updateTime\"h\n" +
+	"updateTime\"\x84\x01\n" +
 	"\bAgentTag\x12\x14\n" +
 	"\x05tagID\x18\x01 \x01(\tR\x05tagID\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04sort\x18\x03 \x01(\x05R\x04sort\x12\x1e\n" +
 	"\n" +
 	"createTime\x18\x04 \x01(\x03R\n" +
-	"createTime\"\x92\x01\n" +
+	"createTime\x12\x1a\n" +
+	"\bcategory\x18\x05 \x01(\tR\bcategory\"\x92\x01\n" +
 	"\vAgentLimits\x12(\n" +
 	"\x0fpersonalPerUser\x18\x01 \x01(\x05R\x0fpersonalPerUser\x12(\n" +
 	"\x0ftotalPerCompany\x18\x02 \x01(\x05R\x0ftotalPerCompanyJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x11concurrentPerUserR\x10repliesPerMinute\"`\n" +
@@ -22800,14 +22848,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\x12)\n" +
 	"\x05scope\x18\x02 \x01(\v2\x13.openim.agent.ScopeR\x05scope\x12\"\n" +
 	"\fbaseRevision\x18\x03 \x01(\x03R\fbaseRevision\x12\x16\n" +
-	"\x06dryRun\x18\x04 \x01(\bR\x06dryRun\"\xdd\x01\n" +
+	"\x06dryRun\x18\x04 \x01(\bR\x06dryRun\"\x83\x02\n" +
 	"\x13SetVisibleScopeResp\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x14\n" +
 	"\x05added\x18\x02 \x01(\x03R\x05added\x12\x18\n" +
 	"\aremoved\x18\x03 \x01(\x03R\aremoved\x12&\n" +
 	"\x0eaffectedHirers\x18\x04 \x01(\x03R\x0eaffectedHirers\x12 \n" +
 	"\vneedsReview\x18\x05 \x01(\bR\vneedsReview\x120\n" +
-	"\x06review\x18\x06 \x01(\v2\x18.openim.agent.ReviewInfoR\x06review\"\xa9\x01\n" +
+	"\x06review\x18\x06 \x01(\v2\x18.openim.agent.ReviewInfoR\x06review\x12$\n" +
+	"\rpendingSubmit\x18\a \x01(\bR\rpendingSubmit\"\xa9\x01\n" +
 	"\x10ListTemplatesReq\x12:\n" +
 	"\bcategory\x18\x01 \x01(\x0e2\x1e.openim.agent.TemplateCategoryR\bcategory\x12\x18\n" +
 	"\akeyword\x18\x02 \x01(\tR\akeyword\x12?\n" +
@@ -22822,8 +22871,9 @@ const file_agent_agent_proto_rawDesc = "" +
 	"templateID\x18\x01 \x01(\tR\n" +
 	"templateID\"J\n" +
 	"\x0fGetTemplateResp\x127\n" +
-	"\btemplate\x18\x01 \x01(\v2\x1b.openim.agent.AgentTemplateR\btemplate\"\r\n" +
-	"\vListTagsReq\":\n" +
+	"\btemplate\x18\x01 \x01(\v2\x1b.openim.agent.AgentTemplateR\btemplate\"'\n" +
+	"\vListTagsReq\x12\x18\n" +
+	"\aagentID\x18\x01 \x01(\tR\aagentID\":\n" +
 	"\fListTagsResp\x12*\n" +
 	"\x04tags\x18\x01 \x03(\v2\x16.openim.agent.AgentTagR\x04tags\"-\n" +
 	"\x11GetEligibilityReq\x12\x18\n" +
@@ -23795,12 +23845,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x1bINSTANCE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19INSTANCE_STATUS_PREPARING\x10\x01\x12\x1a\n" +
 	"\x16INSTANCE_STATUS_ACTIVE\x10\x02\x12\x1b\n" +
-	"\x17INSTANCE_STATUS_REMOVED\x10\x03*\xbd\x01\n" +
+	"\x17INSTANCE_STATUS_REMOVED\x10\x03*\x94\x02\n" +
 	"\x0eCapabilityType\x12\x1f\n" +
 	"\x1bCAPABILITY_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CAPABILITY_TYPE_SKILL\x10\x02\x12\x17\n" +
 	"\x13CAPABILITY_TYPE_MCP\x10\x03\x12\x1c\n" +
-	"\x18CAPABILITY_TYPE_EMPLOYEE\x10\x05\"\x04\b\x01\x10\x01\"\x04\b\x04\x10\x04*\x17CAPABILITY_TYPE_SERVICE*\x13CAPABILITY_TYPE_API*w\n" +
+	"\x18CAPABILITY_TYPE_EMPLOYEE\x10\x05\x12\x1c\n" +
+	"\x18CAPABILITY_TYPE_WORKFLOW\x10\x06\x12\x18\n" +
+	"\x14CAPABILITY_TYPE_TOOL\x10\a\x12\x1d\n" +
+	"\x19CAPABILITY_TYPE_KNOWLEDGE\x10\b\"\x04\b\x01\x10\x01\"\x04\b\x04\x10\x04*\x17CAPABILITY_TYPE_SERVICE*\x13CAPABILITY_TYPE_API*w\n" +
 	"\x12CapabilityLocation\x12#\n" +
 	"\x1fCAPABILITY_LOCATION_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CAPABILITY_LOCATION_CLOUD\x10\x01\x12\x1d\n" +

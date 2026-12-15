@@ -86,6 +86,10 @@ enum CapabilityType {
   CAPABILITY_TYPE_SKILL = 2;
   CAPABILITY_TYPE_MCP = 3;
   CAPABILITY_TYPE_EMPLOYEE = 5; // 引用别的数字员工，catalogID 是员工 ID
+  // 下面三种只有 Claw 员工有（2026-12-15，赛维 Claw 的模板候选），catalogID 见 ListCapabilitiesReq.agentID；VeBuddy 员工不收
+  CAPABILITY_TYPE_WORKFLOW = 6;  // 工作流，catalogID 为 claw:<工作流应用 ID>
+  CAPABILITY_TYPE_TOOL = 7;      // 工具，catalogID 为 claw:<工具唯一编码>
+  CAPABILITY_TYPE_KNOWLEDGE = 8; // 知识库、知识空间，catalogID 为 claw:<knowledges|spaces|dataset_ids>:<ID>
 }
 
 // 执行位置
@@ -391,14 +395,14 @@ message RoleImport {
 message AgentConfig {
   string name = 1;
   string intro = 2;
-  repeated string tagIDs = 3;
+  repeated string tagIDs = 3; // Claw 员工是 Claw 的模板标签 claw:<scene|capability>:<标签 ID>（见 ListTagsReq.agentID），和草稿一起存
   RoleSetting role = 4;
   string opening = 5;
   repeated string suggestedQuestions = 6;
   reserved 7, 8;
   reserved "modelID", "service";            // 模型由使用者在自己电脑上选；连接已有服务已去掉
-  repeated CapabilityRef capabilities = 9;
-  repeated KnowledgeRef knowledge = 10;
+  repeated CapabilityRef capabilities = 9; // Claw 员工的知识也在这里（CAPABILITY_TYPE_KNOWLEDGE）；存草稿时读到的要原样带回，包括不认识的类型，没带的算去掉
+  repeated KnowledgeRef knowledge = 10;    // Claw 员工没有
   MemorySetting memory = 11;
   UsageSetting usage = 12;
   repeated RoleImport imports = 13;
@@ -570,6 +574,8 @@ message VisibleScopeInfo {
   int64 revision = 2; // 没设置过为 0
   string updatedBy = 3;
   int64 updateTime = 4;
+  // Claw 员工（2026-12-15）：保存的范围还没随提交审核交给 Claw。Claw 的可用范围跟着每次提交审核定下，改了要重新提交审核才生效
+  bool pendingSubmit = 5;
 }
 
 message CheckIssue {
@@ -874,6 +880,7 @@ message AgentTag {
   string name = 2;
   int32 sort = 3;
   int64 createTime = 4;
+  string category = 5; // 只有 Claw 的标签带：scene 场景、capability 能力
 }
 
 message AgentLimits {
@@ -1038,8 +1045,9 @@ message ListCapabilitiesReq {
   CapabilityType type = 1;
   string keyword = 2;
   sdkws.RequestPagination pagination = 3;
-  // 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的目录——技能、MCP 是本人在 Claw 能选的技能、连接器，catalogID 为
-  // claw:<技能 ID>、claw:<连接器编码>，别的类型没有；不带、VeBuddy 员工照旧列能力中心的
+  // 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的模板候选（按本人权限、模板挂载资格过滤）——技能、MCP（连接器）、
+  // 工作流、工具、知识，catalogID 为 claw:<技能 ID>、claw:<连接器编码>、claw:<工作流应用 ID>、claw:<工具唯一编码>、
+  // claw:<knowledges|spaces|dataset_ids>:<ID>，引用员工没有；不带、VeBuddy 员工照旧列能力中心的
   string agentID = 4;
 }
 message ListCapabilitiesResp {
@@ -1199,6 +1207,7 @@ message SetVisibleScopeResp {
   int64 affectedHirers = 4; // 已雇佣、会失去使用资格的人数
   bool needsReview = 5;     // 私人员工范围里有负责人以外的人：要人工审核通过别人才能用。dryRun 也给
   ReviewInfo review = 6;    // needsReview 且保存了时：待审核的单，自动提交的或原来就有的
+  bool pendingSubmit = 7;   // Claw 员工：范围要重新提交审核才生效（同 VisibleScopeInfo.pendingSubmit）。dryRun 也给
 }
 
 message ListTemplatesReq {
@@ -1218,7 +1227,11 @@ message GetTemplateResp {
   AgentTemplate template = 1;
 }
 
-message ListTagsReq {}
+message ListTagsReq {
+  // 给哪个员工选标签（2026-12-15）：Claw 员工列赛维 Claw 的模板标签（场景、能力两组，每组最多选 12 个），
+  // tagID 为 claw:<scene|capability>:<标签 ID>，带 category；不带、VeBuddy 员工照旧列后台配的标签
+  string agentID = 1;
+}
 message ListTagsResp {
   repeated AgentTag tags = 1;
 }
