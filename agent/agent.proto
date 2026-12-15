@@ -1038,6 +1038,9 @@ message ListCapabilitiesReq {
   CapabilityType type = 1;
   string keyword = 2;
   sdkws.RequestPagination pagination = 3;
+  // 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的目录——技能、MCP 是本人在 Claw 能选的技能、连接器，catalogID 为
+  // claw:<技能 ID>、claw:<连接器编码>，别的类型没有；不带、VeBuddy 员工照旧列能力中心的
+  string agentID = 4;
 }
 message ListCapabilitiesResp {
   int64 total = 1;

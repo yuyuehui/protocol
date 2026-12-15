@@ -8225,10 +8225,13 @@ func (x *RestoreAgentResp) GetAgent() *AgentInfo {
 }
 
 type ListCapabilitiesReq struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Type          CapabilityType           `protobuf:"varint,1,opt,name=type,proto3,enum=openim.agent.CapabilityType" json:"type"`
-	Keyword       string                   `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword"`
-	Pagination    *sdkws.RequestPagination `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination"`
+	state      protoimpl.MessageState   `protogen:"open.v1"`
+	Type       CapabilityType           `protobuf:"varint,1,opt,name=type,proto3,enum=openim.agent.CapabilityType" json:"type"`
+	Keyword    string                   `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword"`
+	Pagination *sdkws.RequestPagination `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination"`
+	// 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的目录——技能、MCP 是本人在 Claw 能选的技能、连接器，catalogID 为
+	// claw:<技能 ID>、claw:<连接器编码>，别的类型没有；不带、VeBuddy 员工照旧列能力中心的
+	AgentID       string `protobuf:"bytes,4,opt,name=agentID,proto3" json:"agentID"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8282,6 +8285,13 @@ func (x *ListCapabilitiesReq) GetPagination() *sdkws.RequestPagination {
 		return x.Pagination
 	}
 	return nil
+}
+
+func (x *ListCapabilitiesReq) GetAgentID() string {
+	if x != nil {
+		return x.AgentID
+	}
+	return ""
 }
 
 type ListCapabilitiesResp struct {
@@ -22674,13 +22684,14 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x0fRestoreAgentReq\x12\x18\n" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\"O\n" +
 	"\x10RestoreAgentResp\x12-\n" +
-	"\x05agent\x18\x01 \x01(\v2\x17.openim.agent.AgentInfoR\x05agentJ\x04\b\x02\x10\x03R\x06issues\"\xa2\x01\n" +
+	"\x05agent\x18\x01 \x01(\v2\x17.openim.agent.AgentInfoR\x05agentJ\x04\b\x02\x10\x03R\x06issues\"\xbc\x01\n" +
 	"\x13ListCapabilitiesReq\x120\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.openim.agent.CapabilityTypeR\x04type\x12\x18\n" +
 	"\akeyword\x18\x02 \x01(\tR\akeyword\x12?\n" +
 	"\n" +
 	"pagination\x18\x03 \x01(\v2\x1f.openim.sdkws.RequestPaginationR\n" +
-	"pagination\"`\n" +
+	"pagination\x12\x18\n" +
+	"\aagentID\x18\x04 \x01(\tR\aagentID\"`\n" +
 	"\x14ListCapabilitiesResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x122\n" +
 	"\x05items\x18\x02 \x03(\v2\x1c.openim.agent.CapabilityItemR\x05items\"L\n" +
