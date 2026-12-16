@@ -442,6 +442,10 @@ const (
 	CapabilityType_CAPABILITY_TYPE_SKILL       CapabilityType = 2
 	CapabilityType_CAPABILITY_TYPE_MCP         CapabilityType = 3
 	CapabilityType_CAPABILITY_TYPE_EMPLOYEE    CapabilityType = 5 // 引用别的数字员工，catalogID 是员工 ID
+	// 下面三种只有 Claw 员工有（2026-12-15，赛维 Claw 的模板候选），catalogID 见 ListCapabilitiesReq.agentID；VeBuddy 员工不收
+	CapabilityType_CAPABILITY_TYPE_WORKFLOW  CapabilityType = 6 // 工作流，catalogID 为 claw:<工作流应用 ID>
+	CapabilityType_CAPABILITY_TYPE_TOOL      CapabilityType = 7 // 工具，catalogID 为 claw:<工具唯一编码>
+	CapabilityType_CAPABILITY_TYPE_KNOWLEDGE CapabilityType = 8 // 知识库、知识空间，catalogID 为 claw:<knowledges|spaces|dataset_ids>:<ID>
 )
 
 // Enum value maps for CapabilityType.
@@ -451,12 +455,18 @@ var (
 		2: "CAPABILITY_TYPE_SKILL",
 		3: "CAPABILITY_TYPE_MCP",
 		5: "CAPABILITY_TYPE_EMPLOYEE",
+		6: "CAPABILITY_TYPE_WORKFLOW",
+		7: "CAPABILITY_TYPE_TOOL",
+		8: "CAPABILITY_TYPE_KNOWLEDGE",
 	}
 	CapabilityType_value = map[string]int32{
 		"CAPABILITY_TYPE_UNSPECIFIED": 0,
 		"CAPABILITY_TYPE_SKILL":       2,
 		"CAPABILITY_TYPE_MCP":         3,
 		"CAPABILITY_TYPE_EMPLOYEE":    5,
+		"CAPABILITY_TYPE_WORKFLOW":    6,
+		"CAPABILITY_TYPE_TOOL":        7,
+		"CAPABILITY_TYPE_KNOWLEDGE":   8,
 	}
 )
 
@@ -1992,6 +2002,57 @@ func (HostConnection) EnumDescriptor() ([]byte, []int) {
 	return file_agent_agent_proto_rawDescGZIP(), []int{35}
 }
 
+// 员工由谁运行（2026-12-15，见《数字员工：VeBuddy 与 Claw 过渡共存方案》）：VeBuddy 员工在使用者自己的电脑上运行，
+// Claw 员工在赛维 Claw 云端运行。创建时选一次，建好后用户不能改；没有运行方的存量员工、分身按 VeBuddy，从 Claw 市场雇的是 Claw
+type AgentRunner int32
+
+const (
+	AgentRunner_AGENT_RUNNER_UNSPECIFIED AgentRunner = 0 // 只在创建请求里出现：没选的按 VeBuddy
+	AgentRunner_AGENT_RUNNER_VEBUDDY     AgentRunner = 1
+	AgentRunner_AGENT_RUNNER_CLAW        AgentRunner = 2
+)
+
+// Enum value maps for AgentRunner.
+var (
+	AgentRunner_name = map[int32]string{
+		0: "AGENT_RUNNER_UNSPECIFIED",
+		1: "AGENT_RUNNER_VEBUDDY",
+		2: "AGENT_RUNNER_CLAW",
+	}
+	AgentRunner_value = map[string]int32{
+		"AGENT_RUNNER_UNSPECIFIED": 0,
+		"AGENT_RUNNER_VEBUDDY":     1,
+		"AGENT_RUNNER_CLAW":        2,
+	}
+)
+
+func (x AgentRunner) Enum() *AgentRunner {
+	p := new(AgentRunner)
+	*p = x
+	return p
+}
+
+func (x AgentRunner) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgentRunner) Descriptor() protoreflect.EnumDescriptor {
+	return file_agent_agent_proto_enumTypes[36].Descriptor()
+}
+
+func (AgentRunner) Type() protoreflect.EnumType {
+	return &file_agent_agent_proto_enumTypes[36]
+}
+
+func (x AgentRunner) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgentRunner.Descriptor instead.
+func (AgentRunner) EnumDescriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{36}
+}
+
 // 职责逐条存
 type AgentDuty struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2892,12 +2953,12 @@ type AgentConfig struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Name               string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name"`
 	Intro              string                 `protobuf:"bytes,2,opt,name=intro,proto3" json:"intro"`
-	TagIDs             []string               `protobuf:"bytes,3,rep,name=tagIDs,proto3" json:"tagIDs"`
+	TagIDs             []string               `protobuf:"bytes,3,rep,name=tagIDs,proto3" json:"tagIDs"` // Claw 员工是 Claw 的模板标签 claw:<scene|capability>:<标签 ID>（见 ListTagsReq.agentID），和草稿一起存
 	Role               *RoleSetting           `protobuf:"bytes,4,opt,name=role,proto3" json:"role"`
 	Opening            string                 `protobuf:"bytes,5,opt,name=opening,proto3" json:"opening"`
 	SuggestedQuestions []string               `protobuf:"bytes,6,rep,name=suggestedQuestions,proto3" json:"suggestedQuestions"`
-	Capabilities       []*CapabilityRef       `protobuf:"bytes,9,rep,name=capabilities,proto3" json:"capabilities"`
-	Knowledge          []*KnowledgeRef        `protobuf:"bytes,10,rep,name=knowledge,proto3" json:"knowledge"`
+	Capabilities       []*CapabilityRef       `protobuf:"bytes,9,rep,name=capabilities,proto3" json:"capabilities"` // Claw 员工的知识也在这里（CAPABILITY_TYPE_KNOWLEDGE）；存草稿时读到的要原样带回，包括不认识的类型，没带的算去掉
+	Knowledge          []*KnowledgeRef        `protobuf:"bytes,10,rep,name=knowledge,proto3" json:"knowledge"`      // Claw 员工没有
 	Memory             *MemorySetting         `protobuf:"bytes,11,opt,name=memory,proto3" json:"memory"`
 	Usage              *UsageSetting          `protobuf:"bytes,12,opt,name=usage,proto3" json:"usage"`
 	Imports            []*RoleImport          `protobuf:"bytes,13,rep,name=imports,proto3" json:"imports"`
@@ -3044,7 +3105,8 @@ type AgentInfo struct {
 	CreateTime    int64                  `protobuf:"varint,14,opt,name=createTime,proto3" json:"createTime"`
 	UpdateTime    int64                  `protobuf:"varint,15,opt,name=updateTime,proto3" json:"updateTime"`
 	DeleteTime    int64                  `protobuf:"varint,16,opt,name=deleteTime,proto3" json:"deleteTime"`
-	PurgeTime     int64                  `protobuf:"varint,17,opt,name=purgeTime,proto3" json:"purgeTime"` // 删除后到这个时间彻底清理
+	PurgeTime     int64                  `protobuf:"varint,17,opt,name=purgeTime,proto3" json:"purgeTime"`                         // 删除后到这个时间彻底清理
+	Runner        AgentRunner            `protobuf:"varint,18,opt,name=runner,proto3,enum=openim.agent.AgentRunner" json:"runner"` // 由谁运行
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3182,6 +3244,13 @@ func (x *AgentInfo) GetPurgeTime() int64 {
 		return x.PurgeTime
 	}
 	return 0
+}
+
+func (x *AgentInfo) GetRunner() AgentRunner {
+	if x != nil {
+		return x.Runner
+	}
+	return AgentRunner_AGENT_RUNNER_UNSPECIFIED
 }
 
 // 当前用户能做什么。负责人全有（删除、恢复只限没上架过的）；协作者有 view、edit、test、submit
@@ -4253,11 +4322,13 @@ func (x *AgentMember) GetValid() bool {
 
 // 可见范围：谁能在市场看到、雇佣。不跟版本走，保存立即生效
 type VisibleScopeInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope"`
-	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision"` // 没设置过为 0
-	UpdatedBy     string                 `protobuf:"bytes,3,opt,name=updatedBy,proto3" json:"updatedBy"`
-	UpdateTime    int64                  `protobuf:"varint,4,opt,name=updateTime,proto3" json:"updateTime"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Scope      *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope"`
+	Revision   int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision"` // 没设置过为 0
+	UpdatedBy  string                 `protobuf:"bytes,3,opt,name=updatedBy,proto3" json:"updatedBy"`
+	UpdateTime int64                  `protobuf:"varint,4,opt,name=updateTime,proto3" json:"updateTime"`
+	// Claw 员工（2026-12-15）：保存的范围还没随提交审核交给 Claw。Claw 的可用范围跟着每次提交审核定下，改了要重新提交审核才生效
+	PendingSubmit bool `protobuf:"varint,5,opt,name=pendingSubmit,proto3" json:"pendingSubmit"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4318,6 +4389,13 @@ func (x *VisibleScopeInfo) GetUpdateTime() int64 {
 		return x.UpdateTime
 	}
 	return 0
+}
+
+func (x *VisibleScopeInfo) GetPendingSubmit() bool {
+	if x != nil {
+		return x.PendingSubmit
+	}
+	return false
 }
 
 type CheckIssue struct {
@@ -5506,13 +5584,14 @@ type AgentProfile struct {
 	SuggestedQuestions []string               `protobuf:"bytes,5,rep,name=suggestedQuestions,proto3" json:"suggestedQuestions"`
 	Avatar             string                 `protobuf:"bytes,6,opt,name=avatar,proto3" json:"avatar"`
 	TagIDs             []string               `protobuf:"bytes,7,rep,name=tagIDs,proto3" json:"tagIDs"`
-	Revision           int64                  `protobuf:"varint,8,opt,name=revision,proto3" json:"revision"`               // 上架版本的修订号
-	ListedAt           int64                  `protobuf:"varint,9,opt,name=listedAt,proto3" json:"listedAt"`               // 这个版本上架的时间
-	Capabilities       []*ProfileCapability   `protobuf:"bytes,10,rep,name=capabilities,proto3" json:"capabilities"`       // 能做什么
-	KnowledgeTitles    []string               `protobuf:"bytes,11,rep,name=knowledgeTitles,proto3" json:"knowledgeTitles"` // 参考资料，只有标题
-	GroupUse           bool                   `protobuf:"varint,12,opt,name=groupUse,proto3" json:"groupUse"`              // 能拉进群
-	OwnerIDs           []string               `protobuf:"bytes,13,rep,name=ownerIDs,proto3" json:"ownerIDs"`               // 负责人，不在可见范围的人也给，方便联系
-	VersionNote        string                 `protobuf:"bytes,14,opt,name=versionNote,proto3" json:"versionNote"`         // 这个版本的更新说明：提交审核时写的说明，没写为空。员工档案和我的数字员工列表才带
+	Revision           int64                  `protobuf:"varint,8,opt,name=revision,proto3" json:"revision"`                            // 上架版本的修订号
+	ListedAt           int64                  `protobuf:"varint,9,opt,name=listedAt,proto3" json:"listedAt"`                            // 这个版本上架的时间
+	Capabilities       []*ProfileCapability   `protobuf:"bytes,10,rep,name=capabilities,proto3" json:"capabilities"`                    // 能做什么
+	KnowledgeTitles    []string               `protobuf:"bytes,11,rep,name=knowledgeTitles,proto3" json:"knowledgeTitles"`              // 参考资料，只有标题
+	GroupUse           bool                   `protobuf:"varint,12,opt,name=groupUse,proto3" json:"groupUse"`                           // 能拉进群
+	OwnerIDs           []string               `protobuf:"bytes,13,rep,name=ownerIDs,proto3" json:"ownerIDs"`                            // 负责人，不在可见范围的人也给，方便联系
+	VersionNote        string                 `protobuf:"bytes,14,opt,name=versionNote,proto3" json:"versionNote"`                      // 这个版本的更新说明：提交审核时写的说明，没写为空。员工档案和我的数字员工列表才带
+	Runner             AgentRunner            `protobuf:"varint,15,opt,name=runner,proto3,enum=openim.agent.AgentRunner" json:"runner"` // 由谁运行，市场、员工列表、档案按它加角标
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -5643,6 +5722,13 @@ func (x *AgentProfile) GetVersionNote() string {
 		return x.VersionNote
 	}
 	return ""
+}
+
+func (x *AgentProfile) GetRunner() AgentRunner {
+	if x != nil {
+		return x.Runner
+	}
+	return AgentRunner_AGENT_RUNNER_UNSPECIFIED
 }
 
 // 档案里的一项能力，不给工具明细和开放字段
@@ -6694,6 +6780,7 @@ type AgentTag struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name"`
 	Sort          int32                  `protobuf:"varint,3,opt,name=sort,proto3" json:"sort"`
 	CreateTime    int64                  `protobuf:"varint,4,opt,name=createTime,proto3" json:"createTime"`
+	Category      string                 `protobuf:"bytes,5,opt,name=category,proto3" json:"category"` // 只有 Claw 的标签带：scene 场景、capability 能力
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6754,6 +6841,13 @@ func (x *AgentTag) GetCreateTime() int64 {
 		return x.CreateTime
 	}
 	return 0
+}
+
+func (x *AgentTag) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
 }
 
 type AgentLimits struct {
@@ -7186,8 +7280,14 @@ type GetContextResp struct {
 	PersonalLimit  int32                  `protobuf:"varint,5,opt,name=personalLimit,proto3" json:"personalLimit"` // 0 表示不限
 	CompanyCount   int32                  `protobuf:"varint,6,opt,name=companyCount,proto3" json:"companyCount"`
 	CompanyLimit   int32                  `protobuf:"varint,7,opt,name=companyLimit,proto3" json:"companyLimit"` // 0 表示不限
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 本人现在能不能用 Claw 运行方（建 Claw 员工、从 Claw 市场雇佣）：当前环境配了 Claw 服务，且本人在 Claw 有身份。企业没开通时不给。
+	// 不能用时 clawReason 是原因：claw_off 当前环境没有 Claw；no_work_code 没有工号；not_opened 账号暂未开通 Claw（Claw 认不出这个人、
+	// 不让用，所在组织没开通）；unavailable 暂时查不了（含这边的应用配置有问题），稍后再试。VeBuddy 能不能用看本人有没有开启 VeBuddy，由客户端判断。
+	// 创建页按两者显示「由谁运行」：两个都能用时给选项（默认 Claw），只有一个时直接用它，都不能用时说明原因
+	Claw          bool   `protobuf:"varint,8,opt,name=claw,proto3" json:"claw"`
+	ClawReason    string `protobuf:"bytes,9,opt,name=clawReason,proto3" json:"clawReason"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetContextResp) Reset() {
@@ -7269,12 +7369,29 @@ func (x *GetContextResp) GetCompanyLimit() int32 {
 	return 0
 }
 
+func (x *GetContextResp) GetClaw() bool {
+	if x != nil {
+		return x.Claw
+	}
+	return false
+}
+
+func (x *GetContextResp) GetClawReason() string {
+	if x != nil {
+		return x.ClawReason
+	}
+	return ""
+}
+
 type CreateAgentReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestID     string                 `protobuf:"bytes,1,opt,name=requestID,proto3" json:"requestID"` // 必填，≤64 字；重复请求拿到的是同一个员工
-	Origin        AgentOrigin            `protobuf:"varint,2,opt,name=origin,proto3,enum=openim.agent.AgentOrigin" json:"origin"`
-	TemplateID    string                 `protobuf:"bytes,3,opt,name=templateID,proto3" json:"templateID"` // 起点是模板时必填
-	ExpertID      string                 `protobuf:"bytes,6,opt,name=expertID,proto3" json:"expertID"`     // 起点是专家时必填，能力中心的专家 ID
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RequestID  string                 `protobuf:"bytes,1,opt,name=requestID,proto3" json:"requestID"` // 必填，≤64 字；重复请求拿到的是同一个员工
+	Origin     AgentOrigin            `protobuf:"varint,2,opt,name=origin,proto3,enum=openim.agent.AgentOrigin" json:"origin"`
+	TemplateID string                 `protobuf:"bytes,3,opt,name=templateID,proto3" json:"templateID"` // 起点是模板时必填
+	ExpertID   string                 `protobuf:"bytes,6,opt,name=expertID,proto3" json:"expertID"`     // 起点是专家时必填，能力中心的专家 ID
+	// 由谁运行，建好后不能改。没选的按 VeBuddy（老客户端不带）；Claw 在赛维 Claw 建员工，要本人能用 Claw（见 GetContextResp.claw），
+	// 起点不能是专家
+	Runner        AgentRunner `protobuf:"varint,7,opt,name=runner,proto3,enum=openim.agent.AgentRunner" json:"runner"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7335,6 +7452,13 @@ func (x *CreateAgentReq) GetExpertID() string {
 		return x.ExpertID
 	}
 	return ""
+}
+
+func (x *CreateAgentReq) GetRunner() AgentRunner {
+	if x != nil {
+		return x.Runner
+	}
+	return AgentRunner_AGENT_RUNNER_UNSPECIFIED
 }
 
 type CreateAgentResp struct {
@@ -8128,10 +8252,14 @@ func (x *RestoreAgentResp) GetAgent() *AgentInfo {
 }
 
 type ListCapabilitiesReq struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Type          CapabilityType           `protobuf:"varint,1,opt,name=type,proto3,enum=openim.agent.CapabilityType" json:"type"`
-	Keyword       string                   `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword"`
-	Pagination    *sdkws.RequestPagination `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination"`
+	state      protoimpl.MessageState   `protogen:"open.v1"`
+	Type       CapabilityType           `protobuf:"varint,1,opt,name=type,proto3,enum=openim.agent.CapabilityType" json:"type"`
+	Keyword    string                   `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword"`
+	Pagination *sdkws.RequestPagination `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination"`
+	// 给哪个员工选能力（2026-12-15）：Claw 员工列赛维 Claw 的模板候选（按本人权限、模板挂载资格过滤）——技能、MCP（连接器）、
+	// 工作流、工具、知识，catalogID 为 claw:<技能 ID>、claw:<连接器编码>、claw:<工作流应用 ID>、claw:<工具唯一编码>、
+	// claw:<knowledges|spaces|dataset_ids>:<ID>，引用员工没有；不带、VeBuddy 员工照旧列能力中心的
+	AgentID       string `protobuf:"bytes,4,opt,name=agentID,proto3" json:"agentID"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8185,6 +8313,13 @@ func (x *ListCapabilitiesReq) GetPagination() *sdkws.RequestPagination {
 		return x.Pagination
 	}
 	return nil
+}
+
+func (x *ListCapabilitiesReq) GetAgentID() string {
+	if x != nil {
+		return x.AgentID
+	}
+	return ""
 }
 
 type ListCapabilitiesResp struct {
@@ -9693,6 +9828,7 @@ type SetVisibleScopeResp struct {
 	AffectedHirers int64                  `protobuf:"varint,4,opt,name=affectedHirers,proto3" json:"affectedHirers"` // 已雇佣、会失去使用资格的人数
 	NeedsReview    bool                   `protobuf:"varint,5,opt,name=needsReview,proto3" json:"needsReview"`       // 私人员工范围里有负责人以外的人：要人工审核通过别人才能用。dryRun 也给
 	Review         *ReviewInfo            `protobuf:"bytes,6,opt,name=review,proto3" json:"review"`                  // needsReview 且保存了时：待审核的单，自动提交的或原来就有的
+	PendingSubmit  bool                   `protobuf:"varint,7,opt,name=pendingSubmit,proto3" json:"pendingSubmit"`   // Claw 员工：范围要重新提交审核才生效（同 VisibleScopeInfo.pendingSubmit）。dryRun 也给
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -9767,6 +9903,13 @@ func (x *SetVisibleScopeResp) GetReview() *ReviewInfo {
 		return x.Review
 	}
 	return nil
+}
+
+func (x *SetVisibleScopeResp) GetPendingSubmit() bool {
+	if x != nil {
+		return x.PendingSubmit
+	}
+	return false
 }
 
 type ListTemplatesReq struct {
@@ -9970,7 +10113,10 @@ func (x *GetTemplateResp) GetTemplate() *AgentTemplate {
 }
 
 type ListTagsReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 给哪个员工选标签（2026-12-15）：Claw 员工列赛维 Claw 的模板标签（场景、能力两组，每组最多选 12 个），
+	// tagID 为 claw:<scene|capability>:<标签 ID>，带 category；不带、VeBuddy 员工照旧列后台配的标签
+	AgentID       string `protobuf:"bytes,1,opt,name=agentID,proto3" json:"agentID"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10003,6 +10149,13 @@ func (x *ListTagsReq) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListTagsReq.ProtoReflect.Descriptor instead.
 func (*ListTagsReq) Descriptor() ([]byte, []int) {
 	return file_agent_agent_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *ListTagsReq) GetAgentID() string {
+	if x != nil {
+		return x.AgentID
+	}
+	return ""
 }
 
 type ListTagsResp struct {
@@ -11195,7 +11348,9 @@ func (x *ListMarketResp) GetItems() []*MarketItem {
 	return nil
 }
 
-// 我雇佣的，不含已移除的，新的在前
+// 我雇佣的，不含已移除的，新的在前。从星云 Claw 雇的员工，列的时候向 Claw 查实例现在的名称和启停（2026-12-14，同一实例 30 秒内
+// 只查一次，查不到、查失败的照原样）：在 Claw 改了名的 profile.name 为新名称（账号昵称也跟着换），在 Claw 停用的 state 为 disabled，
+// 在 Claw 解雇的按移除雇佣处理（账号注销）、不再列出
 type ListMyInstancesReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -21915,6 +22070,164 @@ func (x *AdminRemovePeopleGroupUsersResp) GetStillMatched() []string {
 	return nil
 }
 
+// 雇佣人查自己雇的员工现在能用的工具（2026-12-14，星云 Claw 执行的员工，Claw 实时给出）。只有雇佣人能查；
+// 不是 Claw 执行的员工 claw 为 false、tools 为空（这类员工的能力看 getInstanceConfig、员工档案）
+type ListInstanceToolsReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InstanceID    string                 `protobuf:"bytes,1,opt,name=instanceID,proto3" json:"instanceID"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInstanceToolsReq) Reset() {
+	*x = ListInstanceToolsReq{}
+	mi := &file_agent_agent_proto_msgTypes[296]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInstanceToolsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInstanceToolsReq) ProtoMessage() {}
+
+func (x *ListInstanceToolsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_agent_proto_msgTypes[296]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInstanceToolsReq.ProtoReflect.Descriptor instead.
+func (*ListInstanceToolsReq) Descriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{296}
+}
+
+func (x *ListInstanceToolsReq) GetInstanceID() string {
+	if x != nil {
+		return x.InstanceID
+	}
+	return ""
+}
+
+type InstanceTool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstanceTool) Reset() {
+	*x = InstanceTool{}
+	mi := &file_agent_agent_proto_msgTypes[297]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstanceTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstanceTool) ProtoMessage() {}
+
+func (x *InstanceTool) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_agent_proto_msgTypes[297]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstanceTool.ProtoReflect.Descriptor instead.
+func (*InstanceTool) Descriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{297}
+}
+
+func (x *InstanceTool) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *InstanceTool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *InstanceTool) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type ListInstanceToolsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Claw          bool                   `protobuf:"varint,1,opt,name=claw,proto3" json:"claw"`
+	Tools         []*InstanceTool        `protobuf:"bytes,2,rep,name=tools,proto3" json:"tools"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInstanceToolsResp) Reset() {
+	*x = ListInstanceToolsResp{}
+	mi := &file_agent_agent_proto_msgTypes[298]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInstanceToolsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInstanceToolsResp) ProtoMessage() {}
+
+func (x *ListInstanceToolsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_agent_proto_msgTypes[298]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInstanceToolsResp.ProtoReflect.Descriptor instead.
+func (*ListInstanceToolsResp) Descriptor() ([]byte, []int) {
+	return file_agent_agent_proto_rawDescGZIP(), []int{298}
+}
+
+func (x *ListInstanceToolsResp) GetClaw() bool {
+	if x != nil {
+		return x.Claw
+	}
+	return false
+}
+
+func (x *ListInstanceToolsResp) GetTools() []*InstanceTool {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
 var File_agent_agent_proto protoreflect.FileDescriptor
 
 const file_agent_agent_proto_rawDesc = "" +
@@ -22016,7 +22329,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x05usage\x18\f \x01(\v2\x1a.openim.agent.UsageSettingR\x05usage\x122\n" +
 	"\aimports\x18\r \x03(\v2\x18.openim.agent.RoleImportR\aimports\x12:\n" +
 	"\vhiddenZones\x18\x0e \x03(\x0e2\x18.openim.agent.ImportZoneR\vhiddenZones\x12\x16\n" +
-	"\x06avatar\x18\x0f \x01(\tR\x06avatarJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\amodelIDR\aservice\"\xae\x04\n" +
+	"\x06avatar\x18\x0f \x01(\tR\x06avatarJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\amodelIDR\aservice\"\xe1\x04\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\x12\x1c\n" +
 	"\tcompanyID\x18\x02 \x01(\tR\tcompanyID\x12+\n" +
@@ -22041,7 +22354,8 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\n" +
 	"deleteTime\x18\x10 \x01(\x03R\n" +
 	"deleteTime\x12\x1c\n" +
-	"\tpurgeTime\x18\x11 \x01(\x03R\tpurgeTimeJ\x04\b\a\x10\bJ\x04\b\f\x10\rR\tserviceIDR\bimUserID\"\x8f\x02\n" +
+	"\tpurgeTime\x18\x11 \x01(\x03R\tpurgeTime\x121\n" +
+	"\x06runner\x18\x12 \x01(\x0e2\x19.openim.agent.AgentRunnerR\x06runnerJ\x04\b\a\x10\bJ\x04\b\f\x10\rR\tserviceIDR\bimUserID\"\x8f\x02\n" +
 	"\x10AgentPermissions\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\bR\x04view\x12\x12\n" +
 	"\x04edit\x18\x02 \x01(\bR\x04edit\x12\x12\n" +
@@ -22154,14 +22468,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\n" +
 	"updateTime\x18\x05 \x01(\x03R\n" +
 	"updateTime\x12\x14\n" +
-	"\x05valid\x18\x06 \x01(\bR\x05valid\"\x97\x01\n" +
+	"\x05valid\x18\x06 \x01(\bR\x05valid\"\xbd\x01\n" +
 	"\x10VisibleScopeInfo\x12)\n" +
 	"\x05scope\x18\x01 \x01(\v2\x13.openim.agent.ScopeR\x05scope\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1c\n" +
 	"\tupdatedBy\x18\x03 \x01(\tR\tupdatedBy\x12\x1e\n" +
 	"\n" +
 	"updateTime\x18\x04 \x01(\x03R\n" +
-	"updateTime\"\xad\x01\n" +
+	"updateTime\x12$\n" +
+	"\rpendingSubmit\x18\x05 \x01(\bR\rpendingSubmit\"\xad\x01\n" +
 	"\n" +
 	"CheckIssue\x12+\n" +
 	"\x04item\x18\x01 \x01(\x0e2\x17.openim.agent.CheckItemR\x04item\x12.\n" +
@@ -22297,7 +22612,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"instanceID\x18\t \x01(\tR\n" +
 	"instanceID\x12\x18\n" +
 	"\ahirable\x18\n" +
-	" \x01(\bR\ahirableJ\x04\b\a\x10\bR\rdisabledLayer\"\xcd\x03\n" +
+	" \x01(\bR\ahirableJ\x04\b\a\x10\bR\rdisabledLayer\"\x80\x04\n" +
 	"\fAgentProfile\x12\x18\n" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -22313,7 +22628,8 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x0fknowledgeTitles\x18\v \x03(\tR\x0fknowledgeTitles\x12\x1a\n" +
 	"\bgroupUse\x18\f \x01(\bR\bgroupUse\x12\x1a\n" +
 	"\bownerIDs\x18\r \x03(\tR\bownerIDs\x12 \n" +
-	"\vversionNote\x18\x0e \x01(\tR\vversionNote\"\x8b\x01\n" +
+	"\vversionNote\x18\x0e \x01(\tR\vversionNote\x121\n" +
+	"\x06runner\x18\x0f \x01(\x0e2\x19.openim.agent.AgentRunnerR\x06runner\"\x8b\x01\n" +
 	"\x11ProfileCapability\x120\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.openim.agent.CapabilityTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -22427,14 +22743,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"createTime\x12\x1e\n" +
 	"\n" +
 	"updateTime\x18\x0e \x01(\x03R\n" +
-	"updateTime\"h\n" +
+	"updateTime\"\x84\x01\n" +
 	"\bAgentTag\x12\x14\n" +
 	"\x05tagID\x18\x01 \x01(\tR\x05tagID\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04sort\x18\x03 \x01(\x05R\x04sort\x12\x1e\n" +
 	"\n" +
 	"createTime\x18\x04 \x01(\x03R\n" +
-	"createTime\"\x92\x01\n" +
+	"createTime\x12\x1a\n" +
+	"\bcategory\x18\x05 \x01(\tR\bcategory\"\x92\x01\n" +
 	"\vAgentLimits\x12(\n" +
 	"\x0fpersonalPerUser\x18\x01 \x01(\x05R\x0fpersonalPerUser\x12(\n" +
 	"\x0ftotalPerCompany\x18\x02 \x01(\x05R\x0ftotalPerCompanyJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x11concurrentPerUserR\x10repliesPerMinute\"`\n" +
@@ -22482,7 +22799,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\n" +
 	"selfReview\x18\x12 \x01(\bR\n" +
 	"selfReview\"\x0f\n" +
-	"\rGetContextReq\"\x86\x02\n" +
+	"\rGetContextReq\"\xba\x02\n" +
 	"\x0eGetContextResp\x12\x1c\n" +
 	"\tcompanyID\x18\x01 \x01(\tR\tcompanyID\x12&\n" +
 	"\x0ecompanyEnabled\x18\x02 \x01(\bR\x0ecompanyEnabled\x12\x1c\n" +
@@ -22490,14 +22807,19 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\fcreatedCount\x18\x04 \x01(\x05R\fcreatedCount\x12$\n" +
 	"\rpersonalLimit\x18\x05 \x01(\x05R\rpersonalLimit\x12\"\n" +
 	"\fcompanyCount\x18\x06 \x01(\x05R\fcompanyCount\x12\"\n" +
-	"\fcompanyLimit\x18\a \x01(\x05R\fcompanyLimit\"\xc4\x01\n" +
+	"\fcompanyLimit\x18\a \x01(\x05R\fcompanyLimit\x12\x12\n" +
+	"\x04claw\x18\b \x01(\bR\x04claw\x12\x1e\n" +
+	"\n" +
+	"clawReason\x18\t \x01(\tR\n" +
+	"clawReason\"\xf7\x01\n" +
 	"\x0eCreateAgentReq\x12\x1c\n" +
 	"\trequestID\x18\x01 \x01(\tR\trequestID\x121\n" +
 	"\x06origin\x18\x02 \x01(\x0e2\x19.openim.agent.AgentOriginR\x06origin\x12\x1e\n" +
 	"\n" +
 	"templateID\x18\x03 \x01(\tR\n" +
 	"templateID\x12\x1a\n" +
-	"\bexpertID\x18\x06 \x01(\tR\bexpertIDJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\tserviceIDR\x0eserviceVersion\"p\n" +
+	"\bexpertID\x18\x06 \x01(\tR\bexpertID\x121\n" +
+	"\x06runner\x18\a \x01(\x0e2\x19.openim.agent.AgentRunnerR\x06runnerJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\tserviceIDR\x0eserviceVersion\"p\n" +
 	"\x0fCreateAgentResp\x12-\n" +
 	"\x05agent\x18\x01 \x01(\v2\x17.openim.agent.AgentInfoR\x05agent\x12.\n" +
 	"\x05draft\x18\x02 \x01(\v2\x18.openim.agent.AgentDraftR\x05draft\"'\n" +
@@ -22555,13 +22877,14 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x0fRestoreAgentReq\x12\x18\n" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\"O\n" +
 	"\x10RestoreAgentResp\x12-\n" +
-	"\x05agent\x18\x01 \x01(\v2\x17.openim.agent.AgentInfoR\x05agentJ\x04\b\x02\x10\x03R\x06issues\"\xa2\x01\n" +
+	"\x05agent\x18\x01 \x01(\v2\x17.openim.agent.AgentInfoR\x05agentJ\x04\b\x02\x10\x03R\x06issues\"\xbc\x01\n" +
 	"\x13ListCapabilitiesReq\x120\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.openim.agent.CapabilityTypeR\x04type\x12\x18\n" +
 	"\akeyword\x18\x02 \x01(\tR\akeyword\x12?\n" +
 	"\n" +
 	"pagination\x18\x03 \x01(\v2\x1f.openim.sdkws.RequestPaginationR\n" +
-	"pagination\"`\n" +
+	"pagination\x12\x18\n" +
+	"\aagentID\x18\x04 \x01(\tR\aagentID\"`\n" +
 	"\x14ListCapabilitiesResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x122\n" +
 	"\x05items\x18\x02 \x03(\v2\x1c.openim.agent.CapabilityItemR\x05items\"L\n" +
@@ -22670,14 +22993,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\x12)\n" +
 	"\x05scope\x18\x02 \x01(\v2\x13.openim.agent.ScopeR\x05scope\x12\"\n" +
 	"\fbaseRevision\x18\x03 \x01(\x03R\fbaseRevision\x12\x16\n" +
-	"\x06dryRun\x18\x04 \x01(\bR\x06dryRun\"\xdd\x01\n" +
+	"\x06dryRun\x18\x04 \x01(\bR\x06dryRun\"\x83\x02\n" +
 	"\x13SetVisibleScopeResp\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x14\n" +
 	"\x05added\x18\x02 \x01(\x03R\x05added\x12\x18\n" +
 	"\aremoved\x18\x03 \x01(\x03R\aremoved\x12&\n" +
 	"\x0eaffectedHirers\x18\x04 \x01(\x03R\x0eaffectedHirers\x12 \n" +
 	"\vneedsReview\x18\x05 \x01(\bR\vneedsReview\x120\n" +
-	"\x06review\x18\x06 \x01(\v2\x18.openim.agent.ReviewInfoR\x06review\"\xa9\x01\n" +
+	"\x06review\x18\x06 \x01(\v2\x18.openim.agent.ReviewInfoR\x06review\x12$\n" +
+	"\rpendingSubmit\x18\a \x01(\bR\rpendingSubmit\"\xa9\x01\n" +
 	"\x10ListTemplatesReq\x12:\n" +
 	"\bcategory\x18\x01 \x01(\x0e2\x1e.openim.agent.TemplateCategoryR\bcategory\x12\x18\n" +
 	"\akeyword\x18\x02 \x01(\tR\akeyword\x12?\n" +
@@ -22692,8 +23016,9 @@ const file_agent_agent_proto_rawDesc = "" +
 	"templateID\x18\x01 \x01(\tR\n" +
 	"templateID\"J\n" +
 	"\x0fGetTemplateResp\x127\n" +
-	"\btemplate\x18\x01 \x01(\v2\x1b.openim.agent.AgentTemplateR\btemplate\"\r\n" +
-	"\vListTagsReq\":\n" +
+	"\btemplate\x18\x01 \x01(\v2\x1b.openim.agent.AgentTemplateR\btemplate\"'\n" +
+	"\vListTagsReq\x12\x18\n" +
+	"\aagentID\x18\x01 \x01(\tR\aagentID\":\n" +
 	"\fListTagsResp\x12*\n" +
 	"\x04tags\x18\x01 \x03(\v2\x16.openim.agent.AgentTagR\x04tags\"-\n" +
 	"\x11GetEligibilityReq\x12\x18\n" +
@@ -23626,7 +23951,18 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\auserIDs\x18\x02 \x03(\tR\auserIDs\"a\n" +
 	"\x1fAdminRemovePeopleGroupUsersResp\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\"\n" +
-	"\fstillMatched\x18\x02 \x03(\tR\fstillMatched*V\n" +
+	"\fstillMatched\x18\x02 \x03(\tR\fstillMatched\"6\n" +
+	"\x14ListInstanceToolsReq\x12\x1e\n" +
+	"\n" +
+	"instanceID\x18\x01 \x01(\tR\n" +
+	"instanceID\"T\n" +
+	"\fInstanceTool\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"]\n" +
+	"\x15ListInstanceToolsResp\x12\x12\n" +
+	"\x04claw\x18\x01 \x01(\bR\x04claw\x120\n" +
+	"\x05tools\x18\x02 \x03(\v2\x1a.openim.agent.InstanceToolR\x05tools*V\n" +
 	"\tAgentKind\x12\x1a\n" +
 	"\x16AGENT_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13AGENT_KIND_EMPLOYEE\x10\x01\x12\x14\n" +
@@ -23664,12 +24000,15 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x1bINSTANCE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19INSTANCE_STATUS_PREPARING\x10\x01\x12\x1a\n" +
 	"\x16INSTANCE_STATUS_ACTIVE\x10\x02\x12\x1b\n" +
-	"\x17INSTANCE_STATUS_REMOVED\x10\x03*\xbd\x01\n" +
+	"\x17INSTANCE_STATUS_REMOVED\x10\x03*\x94\x02\n" +
 	"\x0eCapabilityType\x12\x1f\n" +
 	"\x1bCAPABILITY_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CAPABILITY_TYPE_SKILL\x10\x02\x12\x17\n" +
 	"\x13CAPABILITY_TYPE_MCP\x10\x03\x12\x1c\n" +
-	"\x18CAPABILITY_TYPE_EMPLOYEE\x10\x05\"\x04\b\x01\x10\x01\"\x04\b\x04\x10\x04*\x17CAPABILITY_TYPE_SERVICE*\x13CAPABILITY_TYPE_API*w\n" +
+	"\x18CAPABILITY_TYPE_EMPLOYEE\x10\x05\x12\x1c\n" +
+	"\x18CAPABILITY_TYPE_WORKFLOW\x10\x06\x12\x18\n" +
+	"\x14CAPABILITY_TYPE_TOOL\x10\a\x12\x1d\n" +
+	"\x19CAPABILITY_TYPE_KNOWLEDGE\x10\b\"\x04\b\x01\x10\x01\"\x04\b\x04\x10\x04*\x17CAPABILITY_TYPE_SERVICE*\x13CAPABILITY_TYPE_API*w\n" +
 	"\x12CapabilityLocation\x12#\n" +
 	"\x1fCAPABILITY_LOCATION_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CAPABILITY_LOCATION_CLOUD\x10\x01\x12\x1d\n" +
@@ -23835,7 +24174,11 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x0eHostConnection\x12\x1f\n" +
 	"\x1bHOST_CONNECTION_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19HOST_CONNECTION_CONNECTED\x10\x01\x12 \n" +
-	"\x1cHOST_CONNECTION_DISCONNECTED\x10\x022\xe9I\n" +
+	"\x1cHOST_CONNECTION_DISCONNECTED\x10\x02*\\\n" +
+	"\vAgentRunner\x12\x1c\n" +
+	"\x18AGENT_RUNNER_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14AGENT_RUNNER_VEBUDDY\x10\x01\x12\x15\n" +
+	"\x11AGENT_RUNNER_CLAW\x10\x022\xc7J\n" +
 	"\x05Agent\x12G\n" +
 	"\n" +
 	"getContext\x12\x1b.openim.agent.GetContextReq\x1a\x1c.openim.agent.GetContextResp\x12J\n" +
@@ -23872,7 +24215,8 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\vretryReview\x12\x1c.openim.agent.RetryReviewReq\x1a\x1d.openim.agent.RetryReviewResp\x12G\n" +
 	"\n" +
 	"listMarket\x12\x1b.openim.agent.ListMarketReq\x1a\x1c.openim.agent.ListMarketResp\x12V\n" +
-	"\x0flistMyInstances\x12 .openim.agent.ListMyInstancesReq\x1a!.openim.agent.ListMyInstancesResp\x12G\n" +
+	"\x0flistMyInstances\x12 .openim.agent.ListMyInstancesReq\x1a!.openim.agent.ListMyInstancesResp\x12\\\n" +
+	"\x11listInstanceTools\x12\".openim.agent.ListInstanceToolsReq\x1a#.openim.agent.ListInstanceToolsResp\x12G\n" +
 	"\n" +
 	"getMyClone\x12\x1b.openim.agent.GetMyCloneReq\x1a\x1c.openim.agent.GetMyCloneResp\x12\\\n" +
 	"\x11getInstanceConfig\x12\".openim.agent.GetInstanceConfigReq\x1a#.openim.agent.GetInstanceConfigResp\x12P\n" +
@@ -23964,8 +24308,8 @@ func file_agent_agent_proto_rawDescGZIP() []byte {
 	return file_agent_agent_proto_rawDescData
 }
 
-var file_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 36)
-var file_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 298)
+var file_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 37)
+var file_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 301)
 var file_agent_agent_proto_goTypes = []any{
 	(AgentKind)(0),                          // 0: openim.agent.AgentKind
 	(AgentExecutor)(0),                      // 1: openim.agent.AgentExecutor
@@ -24003,827 +24347,837 @@ var file_agent_agent_proto_goTypes = []any{
 	(WorkWaitKind)(0),                       // 33: openim.agent.WorkWaitKind
 	(WorkPublishState)(0),                   // 34: openim.agent.WorkPublishState
 	(HostConnection)(0),                     // 35: openim.agent.HostConnection
-	(*AgentDuty)(nil),                       // 36: openim.agent.AgentDuty
-	(*RoleSetting)(nil),                     // 37: openim.agent.RoleSetting
-	(*CapabilityRef)(nil),                   // 38: openim.agent.CapabilityRef
-	(*CapabilityInstall)(nil),               // 39: openim.agent.CapabilityInstall
-	(*CapabilitySkillInstall)(nil),          // 40: openim.agent.CapabilitySkillInstall
-	(*CapabilityConnectorInstall)(nil),      // 41: openim.agent.CapabilityConnectorInstall
-	(*CapabilityAuthField)(nil),             // 42: openim.agent.CapabilityAuthField
-	(*KnowledgeRef)(nil),                    // 43: openim.agent.KnowledgeRef
-	(*MemorySetting)(nil),                   // 44: openim.agent.MemorySetting
-	(*UsageSetting)(nil),                    // 45: openim.agent.UsageSetting
-	(*RoleImport)(nil),                      // 46: openim.agent.RoleImport
-	(*AgentConfig)(nil),                     // 47: openim.agent.AgentConfig
-	(*AgentInfo)(nil),                       // 48: openim.agent.AgentInfo
-	(*AgentPermissions)(nil),                // 49: openim.agent.AgentPermissions
-	(*AgentDraft)(nil),                      // 50: openim.agent.AgentDraft
-	(*CapabilityStatus)(nil),                // 51: openim.agent.CapabilityStatus
-	(*CoreStatus)(nil),                      // 52: openim.agent.CoreStatus
-	(*KnowledgeMeta)(nil),                   // 53: openim.agent.KnowledgeMeta
-	(*StateMark)(nil),                       // 54: openim.agent.StateMark
-	(*ReleaseInfo)(nil),                     // 55: openim.agent.ReleaseInfo
-	(*ReleaseLog)(nil),                      // 56: openim.agent.ReleaseLog
-	(*AgentSnapshot)(nil),                   // 57: openim.agent.AgentSnapshot
-	(*AgentListItem)(nil),                   // 58: openim.agent.AgentListItem
-	(*ScopeSummary)(nil),                    // 59: openim.agent.ScopeSummary
-	(*AgentMember)(nil),                     // 60: openim.agent.AgentMember
-	(*VisibleScopeInfo)(nil),                // 61: openim.agent.VisibleScopeInfo
-	(*CheckIssue)(nil),                      // 62: openim.agent.CheckIssue
-	(*CheckResult)(nil),                     // 63: openim.agent.CheckResult
-	(*RestoredFrom)(nil),                    // 64: openim.agent.RestoredFrom
-	(*ChangeBlock)(nil),                     // 65: openim.agent.ChangeBlock
-	(*DiffItem)(nil),                        // 66: openim.agent.DiffItem
-	(*VersionEffect)(nil),                   // 67: openim.agent.VersionEffect
-	(*ReviewBrief)(nil),                     // 68: openim.agent.ReviewBrief
-	(*VersionItem)(nil),                     // 69: openim.agent.VersionItem
-	(*EffectInfo)(nil),                      // 70: openim.agent.EffectInfo
-	(*ReviewInfo)(nil),                      // 71: openim.agent.ReviewInfo
-	(*ReviewTest)(nil),                      // 72: openim.agent.ReviewTest
-	(*Eligibility)(nil),                     // 73: openim.agent.Eligibility
-	(*AgentProfile)(nil),                    // 74: openim.agent.AgentProfile
-	(*ProfileCapability)(nil),               // 75: openim.agent.ProfileCapability
-	(*AgentInstance)(nil),                   // 76: openim.agent.AgentInstance
-	(*MyInstance)(nil),                      // 77: openim.agent.MyInstance
-	(*CapabilityTool)(nil),                  // 78: openim.agent.CapabilityTool
-	(*CapabilityField)(nil),                 // 79: openim.agent.CapabilityField
-	(*CapabilityItem)(nil),                  // 80: openim.agent.CapabilityItem
-	(*TestEvent)(nil),                       // 81: openim.agent.TestEvent
-	(*TestRun)(nil),                         // 82: openim.agent.TestRun
-	(*DutyCoverageInfo)(nil),                // 83: openim.agent.DutyCoverageInfo
-	(*AgentTemplate)(nil),                   // 84: openim.agent.AgentTemplate
-	(*AgentTag)(nil),                        // 85: openim.agent.AgentTag
-	(*AgentLimits)(nil),                     // 86: openim.agent.AgentLimits
-	(*CreatorScope)(nil),                    // 87: openim.agent.CreatorScope
-	(*CompanySettingInfo)(nil),              // 88: openim.agent.CompanySettingInfo
-	(*AuditLog)(nil),                        // 89: openim.agent.AuditLog
-	(*GetContextReq)(nil),                   // 90: openim.agent.GetContextReq
-	(*GetContextResp)(nil),                  // 91: openim.agent.GetContextResp
-	(*CreateAgentReq)(nil),                  // 92: openim.agent.CreateAgentReq
-	(*CreateAgentResp)(nil),                 // 93: openim.agent.CreateAgentResp
-	(*GetAgentReq)(nil),                     // 94: openim.agent.GetAgentReq
-	(*GetAgentResp)(nil),                    // 95: openim.agent.GetAgentResp
-	(*ListMyAgentsReq)(nil),                 // 96: openim.agent.ListMyAgentsReq
-	(*ListMyAgentsResp)(nil),                // 97: openim.agent.ListMyAgentsResp
-	(*SaveDraftReq)(nil),                    // 98: openim.agent.SaveDraftReq
-	(*SaveDraftResp)(nil),                   // 99: openim.agent.SaveDraftResp
-	(*RestoreDraftReq)(nil),                 // 100: openim.agent.RestoreDraftReq
-	(*RestoreDraftResp)(nil),                // 101: openim.agent.RestoreDraftResp
-	(*DeleteAgentReq)(nil),                  // 102: openim.agent.DeleteAgentReq
-	(*DeleteAgentResp)(nil),                 // 103: openim.agent.DeleteAgentResp
-	(*RestoreAgentReq)(nil),                 // 104: openim.agent.RestoreAgentReq
-	(*RestoreAgentResp)(nil),                // 105: openim.agent.RestoreAgentResp
-	(*ListCapabilitiesReq)(nil),             // 106: openim.agent.ListCapabilitiesReq
-	(*ListCapabilitiesResp)(nil),            // 107: openim.agent.ListCapabilitiesResp
-	(*PreviewRoleImportReq)(nil),            // 108: openim.agent.PreviewRoleImportReq
-	(*PreviewRoleImportResp)(nil),           // 109: openim.agent.PreviewRoleImportResp
-	(*ApplyRoleImportReq)(nil),              // 110: openim.agent.ApplyRoleImportReq
-	(*ApplyRoleImportResp)(nil),             // 111: openim.agent.ApplyRoleImportResp
-	(*ListTestRunsReq)(nil),                 // 112: openim.agent.ListTestRunsReq
-	(*ListTestRunsResp)(nil),                // 113: openim.agent.ListTestRunsResp
-	(*MarkTestRunReq)(nil),                  // 114: openim.agent.MarkTestRunReq
-	(*MarkTestRunResp)(nil),                 // 115: openim.agent.MarkTestRunResp
-	(*ReportTestRunReq)(nil),                // 116: openim.agent.ReportTestRunReq
-	(*ReportTestRunResp)(nil),               // 117: openim.agent.ReportTestRunResp
-	(*ListReleasesReq)(nil),                 // 118: openim.agent.ListReleasesReq
-	(*ListReleasesResp)(nil),                // 119: openim.agent.ListReleasesResp
-	(*GetSnapshotReq)(nil),                  // 120: openim.agent.GetSnapshotReq
-	(*GetSnapshotResp)(nil),                 // 121: openim.agent.GetSnapshotResp
-	(*SubmitCheckReq)(nil),                  // 122: openim.agent.SubmitCheckReq
-	(*SubmitCheckResp)(nil),                 // 123: openim.agent.SubmitCheckResp
-	(*ListMembersReq)(nil),                  // 124: openim.agent.ListMembersReq
-	(*ListMembersResp)(nil),                 // 125: openim.agent.ListMembersResp
-	(*SetMemberReq)(nil),                    // 126: openim.agent.SetMemberReq
-	(*SetMemberResp)(nil),                   // 127: openim.agent.SetMemberResp
-	(*RemoveMemberReq)(nil),                 // 128: openim.agent.RemoveMemberReq
-	(*RemoveMemberResp)(nil),                // 129: openim.agent.RemoveMemberResp
-	(*SetVisibleScopeReq)(nil),              // 130: openim.agent.SetVisibleScopeReq
-	(*SetVisibleScopeResp)(nil),             // 131: openim.agent.SetVisibleScopeResp
-	(*ListTemplatesReq)(nil),                // 132: openim.agent.ListTemplatesReq
-	(*ListTemplatesResp)(nil),               // 133: openim.agent.ListTemplatesResp
-	(*GetTemplateReq)(nil),                  // 134: openim.agent.GetTemplateReq
-	(*GetTemplateResp)(nil),                 // 135: openim.agent.GetTemplateResp
-	(*ListTagsReq)(nil),                     // 136: openim.agent.ListTagsReq
-	(*ListTagsResp)(nil),                    // 137: openim.agent.ListTagsResp
-	(*GetEligibilityReq)(nil),               // 138: openim.agent.GetEligibilityReq
-	(*GetEligibilityResp)(nil),              // 139: openim.agent.GetEligibilityResp
-	(*ListVersionsReq)(nil),                 // 140: openim.agent.ListVersionsReq
-	(*ListVersionsResp)(nil),                // 141: openim.agent.ListVersionsResp
-	(*DiffVersionReq)(nil),                  // 142: openim.agent.DiffVersionReq
-	(*DiffVersionResp)(nil),                 // 143: openim.agent.DiffVersionResp
-	(*SubmitReviewReq)(nil),                 // 144: openim.agent.SubmitReviewReq
-	(*SubmitReviewResp)(nil),                // 145: openim.agent.SubmitReviewResp
-	(*WithdrawReviewReq)(nil),               // 146: openim.agent.WithdrawReviewReq
-	(*WithdrawReviewResp)(nil),              // 147: openim.agent.WithdrawReviewResp
-	(*ListReviewsReq)(nil),                  // 148: openim.agent.ListReviewsReq
-	(*ListReviewsResp)(nil),                 // 149: openim.agent.ListReviewsResp
-	(*GetReviewReq)(nil),                    // 150: openim.agent.GetReviewReq
-	(*GetReviewResp)(nil),                   // 151: openim.agent.GetReviewResp
-	(*RetryReviewReq)(nil),                  // 152: openim.agent.RetryReviewReq
-	(*RetryReviewResp)(nil),                 // 153: openim.agent.RetryReviewResp
-	(*ListMarketReq)(nil),                   // 154: openim.agent.ListMarketReq
-	(*MarketItem)(nil),                      // 155: openim.agent.MarketItem
-	(*ListMarketResp)(nil),                  // 156: openim.agent.ListMarketResp
-	(*ListMyInstancesReq)(nil),              // 157: openim.agent.ListMyInstancesReq
-	(*ListMyInstancesResp)(nil),             // 158: openim.agent.ListMyInstancesResp
-	(*GetMyCloneReq)(nil),                   // 159: openim.agent.GetMyCloneReq
-	(*GetMyCloneResp)(nil),                  // 160: openim.agent.GetMyCloneResp
-	(*GetInstanceConfigReq)(nil),            // 161: openim.agent.GetInstanceConfigReq
-	(*GetInstanceConfigResp)(nil),           // 162: openim.agent.GetInstanceConfigResp
-	(*PrepareInstanceReq)(nil),              // 163: openim.agent.PrepareInstanceReq
-	(*PrepareInstanceResp)(nil),             // 164: openim.agent.PrepareInstanceResp
-	(*BindInstanceReq)(nil),                 // 165: openim.agent.BindInstanceReq
-	(*BindInstanceResp)(nil),                // 166: openim.agent.BindInstanceResp
-	(*RemoveInstanceReq)(nil),               // 167: openim.agent.RemoveInstanceReq
-	(*RemoveInstanceResp)(nil),              // 168: openim.agent.RemoveInstanceResp
-	(*GetInstanceEligibilityReq)(nil),       // 169: openim.agent.GetInstanceEligibilityReq
-	(*GetInstanceEligibilityResp)(nil),      // 170: openim.agent.GetInstanceEligibilityResp
-	(*Work)(nil),                            // 171: openim.agent.Work
-	(*WorkSupplement)(nil),                  // 172: openim.agent.WorkSupplement
-	(*GetWorksReq)(nil),                     // 173: openim.agent.GetWorksReq
-	(*GetWorksResp)(nil),                    // 174: openim.agent.GetWorksResp
-	(*ListWorksReq)(nil),                    // 175: openim.agent.ListWorksReq
-	(*ListWorksResp)(nil),                   // 176: openim.agent.ListWorksResp
-	(*GetWorkStatsReq)(nil),                 // 177: openim.agent.GetWorkStatsReq
-	(*GetWorkStatsResp)(nil),                // 178: openim.agent.GetWorkStatsResp
-	(*InstanceWorkCount)(nil),               // 179: openim.agent.InstanceWorkCount
-	(*StopWorkReq)(nil),                     // 180: openim.agent.StopWorkReq
-	(*StopWorkResp)(nil),                    // 181: openim.agent.StopWorkResp
-	(*CreateWorkReq)(nil),                   // 182: openim.agent.CreateWorkReq
-	(*CreateWorkResp)(nil),                  // 183: openim.agent.CreateWorkResp
-	(*StartWorkReq)(nil),                    // 184: openim.agent.StartWorkReq
-	(*StartWorkResp)(nil),                   // 185: openim.agent.StartWorkResp
-	(*RequeueWorksReq)(nil),                 // 186: openim.agent.RequeueWorksReq
-	(*RequeueWorksResp)(nil),                // 187: openim.agent.RequeueWorksResp
-	(*MarkInstanceReadReq)(nil),             // 188: openim.agent.MarkInstanceReadReq
-	(*MarkInstanceReadResp)(nil),            // 189: openim.agent.MarkInstanceReadResp
-	(*CheckWorkReq)(nil),                    // 190: openim.agent.CheckWorkReq
-	(*CheckWorkResp)(nil),                   // 191: openim.agent.CheckWorkResp
-	(*TakeWorkByTaskReq)(nil),               // 192: openim.agent.TakeWorkByTaskReq
-	(*TakeWorkByTaskResp)(nil),              // 193: openim.agent.TakeWorkByTaskResp
-	(*SyncWorkByTaskReq)(nil),               // 194: openim.agent.SyncWorkByTaskReq
-	(*SyncWorkByTaskResp)(nil),              // 195: openim.agent.SyncWorkByTaskResp
-	(*AbsorbSupplementReq)(nil),             // 196: openim.agent.AbsorbSupplementReq
-	(*AbsorbSupplementResp)(nil),            // 197: openim.agent.AbsorbSupplementResp
-	(*EndGroupWorksReq)(nil),                // 198: openim.agent.EndGroupWorksReq
-	(*EndGroupWorksResp)(nil),               // 199: openim.agent.EndGroupWorksResp
-	(*InstancesJoinedGroupReq)(nil),         // 200: openim.agent.InstancesJoinedGroupReq
-	(*InstancesJoinedGroupResp)(nil),        // 201: openim.agent.InstancesJoinedGroupResp
-	(*WorkEvent)(nil),                       // 202: openim.agent.WorkEvent
-	(*ListWorkEventsReq)(nil),               // 203: openim.agent.ListWorkEventsReq
-	(*ListWorkEventsResp)(nil),              // 204: openim.agent.ListWorkEventsResp
-	(*FeedbackMessage)(nil),                 // 205: openim.agent.FeedbackMessage
-	(*Feedback)(nil),                        // 206: openim.agent.Feedback
-	(*SubmitFeedbackReq)(nil),               // 207: openim.agent.SubmitFeedbackReq
-	(*SubmitFeedbackResp)(nil),              // 208: openim.agent.SubmitFeedbackResp
-	(*ListFeedbackReq)(nil),                 // 209: openim.agent.ListFeedbackReq
-	(*ListFeedbackResp)(nil),                // 210: openim.agent.ListFeedbackResp
-	(*HandoffWorkReq)(nil),                  // 211: openim.agent.HandoffWorkReq
-	(*HandoffWorkResp)(nil),                 // 212: openim.agent.HandoffWorkResp
-	(*CreateSubWorkReq)(nil),                // 213: openim.agent.CreateSubWorkReq
-	(*CreateSubWorkResp)(nil),               // 214: openim.agent.CreateSubWorkResp
-	(*ClaimSubWorkReq)(nil),                 // 215: openim.agent.ClaimSubWorkReq
-	(*ClaimSubWorkResp)(nil),                // 216: openim.agent.ClaimSubWorkResp
-	(*ReportSubWorkReq)(nil),                // 217: openim.agent.ReportSubWorkReq
-	(*ReportSubWorkResp)(nil),               // 218: openim.agent.ReportSubWorkResp
-	(*PublishWorkReq)(nil),                  // 219: openim.agent.PublishWorkReq
-	(*PublishWorkResp)(nil),                 // 220: openim.agent.PublishWorkResp
-	(*GroupMemberSetting)(nil),              // 221: openim.agent.GroupMemberSetting
-	(*GroupSetting)(nil),                    // 222: openim.agent.GroupSetting
-	(*GetGroupSettingReq)(nil),              // 223: openim.agent.GetGroupSettingReq
-	(*GetGroupSettingResp)(nil),             // 224: openim.agent.GetGroupSettingResp
-	(*SetGroupSettingReq)(nil),              // 225: openim.agent.SetGroupSettingReq
-	(*SetGroupSettingResp)(nil),             // 226: openim.agent.SetGroupSettingResp
-	(*ListGroupAgentsReq)(nil),              // 227: openim.agent.ListGroupAgentsReq
-	(*GroupAgent)(nil),                      // 228: openim.agent.GroupAgent
-	(*ListGroupAgentsResp)(nil),             // 229: openim.agent.ListGroupAgentsResp
-	(*InstanceSetting)(nil),                 // 230: openim.agent.InstanceSetting
-	(*GetInstanceSettingReq)(nil),           // 231: openim.agent.GetInstanceSettingReq
-	(*GetInstanceSettingResp)(nil),          // 232: openim.agent.GetInstanceSettingResp
-	(*SetInstanceSettingReq)(nil),           // 233: openim.agent.SetInstanceSettingReq
-	(*SetInstanceSettingResp)(nil),          // 234: openim.agent.SetInstanceSettingResp
-	(*Memory)(nil),                          // 235: openim.agent.Memory
-	(*ListMemoriesReq)(nil),                 // 236: openim.agent.ListMemoriesReq
-	(*ListMemoriesResp)(nil),                // 237: openim.agent.ListMemoriesResp
-	(*SaveMemoryReq)(nil),                   // 238: openim.agent.SaveMemoryReq
-	(*SaveMemoryResp)(nil),                  // 239: openim.agent.SaveMemoryResp
-	(*UpdateMemoryReq)(nil),                 // 240: openim.agent.UpdateMemoryReq
-	(*UpdateMemoryResp)(nil),                // 241: openim.agent.UpdateMemoryResp
-	(*DeleteMemoriesReq)(nil),               // 242: openim.agent.DeleteMemoriesReq
-	(*DeleteMemoriesResp)(nil),              // 243: openim.agent.DeleteMemoriesResp
-	(*Scope)(nil),                           // 244: openim.agent.Scope
-	(*ScopeDepartment)(nil),                 // 245: openim.agent.ScopeDepartment
-	(*PeopleRule)(nil),                      // 246: openim.agent.PeopleRule
-	(*PeopleGroup)(nil),                     // 247: openim.agent.PeopleGroup
-	(*ScopeName)(nil),                       // 248: openim.agent.ScopeName
-	(*ScopeOption)(nil),                     // 249: openim.agent.ScopeOption
-	(*PeopleGroupMember)(nil),               // 250: openim.agent.PeopleGroupMember
-	(*UserPeopleGroup)(nil),                 // 251: openim.agent.UserPeopleGroup
-	(*PeopleGroupRef)(nil),                  // 252: openim.agent.PeopleGroupRef
-	(*DescribeScopeReq)(nil),                // 253: openim.agent.DescribeScopeReq
-	(*DescribeScopeResp)(nil),               // 254: openim.agent.DescribeScopeResp
-	(*ScopeOptionsReq)(nil),                 // 255: openim.agent.ScopeOptionsReq
-	(*ScopeOptionsResp)(nil),                // 256: openim.agent.ScopeOptionsResp
-	(*AdminGetCompanySettingReq)(nil),       // 257: openim.agent.AdminGetCompanySettingReq
-	(*AdminGetCompanySettingResp)(nil),      // 258: openim.agent.AdminGetCompanySettingResp
-	(*AdminSetCompanySettingReq)(nil),       // 259: openim.agent.AdminSetCompanySettingReq
-	(*AdminSetCompanySettingResp)(nil),      // 260: openim.agent.AdminSetCompanySettingResp
-	(*AdminListCompanySettingsReq)(nil),     // 261: openim.agent.AdminListCompanySettingsReq
-	(*AdminListCompanySettingsResp)(nil),    // 262: openim.agent.AdminListCompanySettingsResp
-	(*AdminListCapabilitiesReq)(nil),        // 263: openim.agent.AdminListCapabilitiesReq
-	(*AdminListCapabilitiesResp)(nil),       // 264: openim.agent.AdminListCapabilitiesResp
-	(*AdminListTemplatesReq)(nil),           // 265: openim.agent.AdminListTemplatesReq
-	(*AdminListTemplatesResp)(nil),          // 266: openim.agent.AdminListTemplatesResp
-	(*AdminSaveTemplateReq)(nil),            // 267: openim.agent.AdminSaveTemplateReq
-	(*AdminSaveTemplateResp)(nil),           // 268: openim.agent.AdminSaveTemplateResp
-	(*AdminDeleteTemplateReq)(nil),          // 269: openim.agent.AdminDeleteTemplateReq
-	(*AdminDeleteTemplateResp)(nil),         // 270: openim.agent.AdminDeleteTemplateResp
-	(*AdminListTagsReq)(nil),                // 271: openim.agent.AdminListTagsReq
-	(*AdminListTagsResp)(nil),               // 272: openim.agent.AdminListTagsResp
-	(*AdminSaveTagReq)(nil),                 // 273: openim.agent.AdminSaveTagReq
-	(*AdminSaveTagResp)(nil),                // 274: openim.agent.AdminSaveTagResp
-	(*AdminDeleteTagReq)(nil),               // 275: openim.agent.AdminDeleteTagReq
-	(*AdminDeleteTagResp)(nil),              // 276: openim.agent.AdminDeleteTagResp
-	(*AdminListAgentsReq)(nil),              // 277: openim.agent.AdminListAgentsReq
-	(*AdminListAgentsResp)(nil),             // 278: openim.agent.AdminListAgentsResp
-	(*AgentStateCounts)(nil),                // 279: openim.agent.AgentStateCounts
-	(*AdminGetAgentConfigReq)(nil),          // 280: openim.agent.AdminGetAgentConfigReq
-	(*AdminGetAgentConfigResp)(nil),         // 281: openim.agent.AdminGetAgentConfigResp
-	(*AdminSetAgentMemberReq)(nil),          // 282: openim.agent.AdminSetAgentMemberReq
-	(*AdminSetAgentMemberResp)(nil),         // 283: openim.agent.AdminSetAgentMemberResp
-	(*AdminRemoveAgentMemberReq)(nil),       // 284: openim.agent.AdminRemoveAgentMemberReq
-	(*AdminRemoveAgentMemberResp)(nil),      // 285: openim.agent.AdminRemoveAgentMemberResp
-	(*AdminUpdateAgentReq)(nil),             // 286: openim.agent.AdminUpdateAgentReq
-	(*AdminUpdateAgentResp)(nil),            // 287: openim.agent.AdminUpdateAgentResp
-	(*AdminDisableAgentReq)(nil),            // 288: openim.agent.AdminDisableAgentReq
-	(*AdminDisableAgentResp)(nil),           // 289: openim.agent.AdminDisableAgentResp
-	(*AdminEnableAgentReq)(nil),             // 290: openim.agent.AdminEnableAgentReq
-	(*AdminEnableAgentResp)(nil),            // 291: openim.agent.AdminEnableAgentResp
-	(*AdminDelistAgentReq)(nil),             // 292: openim.agent.AdminDelistAgentReq
-	(*AdminDelistAgentResp)(nil),            // 293: openim.agent.AdminDelistAgentResp
-	(*AdminRelistAgentReq)(nil),             // 294: openim.agent.AdminRelistAgentReq
-	(*AdminRelistAgentResp)(nil),            // 295: openim.agent.AdminRelistAgentResp
-	(*AdminDeleteAgentReq)(nil),             // 296: openim.agent.AdminDeleteAgentReq
-	(*AdminDeleteAgentResp)(nil),            // 297: openim.agent.AdminDeleteAgentResp
-	(*AdminRestoreAgentReq)(nil),            // 298: openim.agent.AdminRestoreAgentReq
-	(*AdminRestoreAgentResp)(nil),           // 299: openim.agent.AdminRestoreAgentResp
-	(*AuditFilter)(nil),                     // 300: openim.agent.AuditFilter
-	(*AdminListAuditsReq)(nil),              // 301: openim.agent.AdminListAuditsReq
-	(*AdminListAuditsResp)(nil),             // 302: openim.agent.AdminListAuditsResp
-	(*AdminExportAuditsReq)(nil),            // 303: openim.agent.AdminExportAuditsReq
-	(*AdminExportAuditsResp)(nil),           // 304: openim.agent.AdminExportAuditsResp
-	(*AdminListReviewsReq)(nil),             // 305: openim.agent.AdminListReviewsReq
-	(*AdminReviewItem)(nil),                 // 306: openim.agent.AdminReviewItem
-	(*AdminListReviewsResp)(nil),            // 307: openim.agent.AdminListReviewsResp
-	(*AdminGetReviewReq)(nil),               // 308: openim.agent.AdminGetReviewReq
-	(*AdminGetReviewResp)(nil),              // 309: openim.agent.AdminGetReviewResp
-	(*AdminDecideReviewReq)(nil),            // 310: openim.agent.AdminDecideReviewReq
-	(*AdminDecideReviewResp)(nil),           // 311: openim.agent.AdminDecideReviewResp
-	(*AdminScopeOptionsReq)(nil),            // 312: openim.agent.AdminScopeOptionsReq
-	(*AdminScopeOptionsResp)(nil),           // 313: openim.agent.AdminScopeOptionsResp
-	(*AdminDescribeScopeReq)(nil),           // 314: openim.agent.AdminDescribeScopeReq
-	(*AdminDescribeScopeResp)(nil),          // 315: openim.agent.AdminDescribeScopeResp
-	(*AdminListPeopleGroupsReq)(nil),        // 316: openim.agent.AdminListPeopleGroupsReq
-	(*AdminListPeopleGroupsResp)(nil),       // 317: openim.agent.AdminListPeopleGroupsResp
-	(*AdminGetPeopleGroupReq)(nil),          // 318: openim.agent.AdminGetPeopleGroupReq
-	(*AdminGetPeopleGroupResp)(nil),         // 319: openim.agent.AdminGetPeopleGroupResp
-	(*AdminListPeopleGroupMembersReq)(nil),  // 320: openim.agent.AdminListPeopleGroupMembersReq
-	(*AdminListPeopleGroupMembersResp)(nil), // 321: openim.agent.AdminListPeopleGroupMembersResp
-	(*AdminListUserPeopleGroupsReq)(nil),    // 322: openim.agent.AdminListUserPeopleGroupsReq
-	(*AdminListUserPeopleGroupsResp)(nil),   // 323: openim.agent.AdminListUserPeopleGroupsResp
-	(*AdminSavePeopleGroupReq)(nil),         // 324: openim.agent.AdminSavePeopleGroupReq
-	(*AdminSavePeopleGroupResp)(nil),        // 325: openim.agent.AdminSavePeopleGroupResp
-	(*AdminDeletePeopleGroupReq)(nil),       // 326: openim.agent.AdminDeletePeopleGroupReq
-	(*AdminDeletePeopleGroupResp)(nil),      // 327: openim.agent.AdminDeletePeopleGroupResp
-	(*AdminAddPeopleGroupUsersReq)(nil),     // 328: openim.agent.AdminAddPeopleGroupUsersReq
-	(*AdminAddPeopleGroupUsersResp)(nil),    // 329: openim.agent.AdminAddPeopleGroupUsersResp
-	(*AdminRemovePeopleGroupUsersReq)(nil),  // 330: openim.agent.AdminRemovePeopleGroupUsersReq
-	(*AdminRemovePeopleGroupUsersResp)(nil), // 331: openim.agent.AdminRemovePeopleGroupUsersResp
-	nil,                                     // 332: openim.agent.CapabilityRef.FieldsEntry
-	nil,                                     // 333: openim.agent.WorkEvent.DetailEntry
-	(*wrapperspb.BoolValue)(nil),            // 334: openim.protobuf.BoolValue
-	(*sdkws.RequestPagination)(nil),         // 335: openim.sdkws.RequestPagination
+	(AgentRunner)(0),                        // 36: openim.agent.AgentRunner
+	(*AgentDuty)(nil),                       // 37: openim.agent.AgentDuty
+	(*RoleSetting)(nil),                     // 38: openim.agent.RoleSetting
+	(*CapabilityRef)(nil),                   // 39: openim.agent.CapabilityRef
+	(*CapabilityInstall)(nil),               // 40: openim.agent.CapabilityInstall
+	(*CapabilitySkillInstall)(nil),          // 41: openim.agent.CapabilitySkillInstall
+	(*CapabilityConnectorInstall)(nil),      // 42: openim.agent.CapabilityConnectorInstall
+	(*CapabilityAuthField)(nil),             // 43: openim.agent.CapabilityAuthField
+	(*KnowledgeRef)(nil),                    // 44: openim.agent.KnowledgeRef
+	(*MemorySetting)(nil),                   // 45: openim.agent.MemorySetting
+	(*UsageSetting)(nil),                    // 46: openim.agent.UsageSetting
+	(*RoleImport)(nil),                      // 47: openim.agent.RoleImport
+	(*AgentConfig)(nil),                     // 48: openim.agent.AgentConfig
+	(*AgentInfo)(nil),                       // 49: openim.agent.AgentInfo
+	(*AgentPermissions)(nil),                // 50: openim.agent.AgentPermissions
+	(*AgentDraft)(nil),                      // 51: openim.agent.AgentDraft
+	(*CapabilityStatus)(nil),                // 52: openim.agent.CapabilityStatus
+	(*CoreStatus)(nil),                      // 53: openim.agent.CoreStatus
+	(*KnowledgeMeta)(nil),                   // 54: openim.agent.KnowledgeMeta
+	(*StateMark)(nil),                       // 55: openim.agent.StateMark
+	(*ReleaseInfo)(nil),                     // 56: openim.agent.ReleaseInfo
+	(*ReleaseLog)(nil),                      // 57: openim.agent.ReleaseLog
+	(*AgentSnapshot)(nil),                   // 58: openim.agent.AgentSnapshot
+	(*AgentListItem)(nil),                   // 59: openim.agent.AgentListItem
+	(*ScopeSummary)(nil),                    // 60: openim.agent.ScopeSummary
+	(*AgentMember)(nil),                     // 61: openim.agent.AgentMember
+	(*VisibleScopeInfo)(nil),                // 62: openim.agent.VisibleScopeInfo
+	(*CheckIssue)(nil),                      // 63: openim.agent.CheckIssue
+	(*CheckResult)(nil),                     // 64: openim.agent.CheckResult
+	(*RestoredFrom)(nil),                    // 65: openim.agent.RestoredFrom
+	(*ChangeBlock)(nil),                     // 66: openim.agent.ChangeBlock
+	(*DiffItem)(nil),                        // 67: openim.agent.DiffItem
+	(*VersionEffect)(nil),                   // 68: openim.agent.VersionEffect
+	(*ReviewBrief)(nil),                     // 69: openim.agent.ReviewBrief
+	(*VersionItem)(nil),                     // 70: openim.agent.VersionItem
+	(*EffectInfo)(nil),                      // 71: openim.agent.EffectInfo
+	(*ReviewInfo)(nil),                      // 72: openim.agent.ReviewInfo
+	(*ReviewTest)(nil),                      // 73: openim.agent.ReviewTest
+	(*Eligibility)(nil),                     // 74: openim.agent.Eligibility
+	(*AgentProfile)(nil),                    // 75: openim.agent.AgentProfile
+	(*ProfileCapability)(nil),               // 76: openim.agent.ProfileCapability
+	(*AgentInstance)(nil),                   // 77: openim.agent.AgentInstance
+	(*MyInstance)(nil),                      // 78: openim.agent.MyInstance
+	(*CapabilityTool)(nil),                  // 79: openim.agent.CapabilityTool
+	(*CapabilityField)(nil),                 // 80: openim.agent.CapabilityField
+	(*CapabilityItem)(nil),                  // 81: openim.agent.CapabilityItem
+	(*TestEvent)(nil),                       // 82: openim.agent.TestEvent
+	(*TestRun)(nil),                         // 83: openim.agent.TestRun
+	(*DutyCoverageInfo)(nil),                // 84: openim.agent.DutyCoverageInfo
+	(*AgentTemplate)(nil),                   // 85: openim.agent.AgentTemplate
+	(*AgentTag)(nil),                        // 86: openim.agent.AgentTag
+	(*AgentLimits)(nil),                     // 87: openim.agent.AgentLimits
+	(*CreatorScope)(nil),                    // 88: openim.agent.CreatorScope
+	(*CompanySettingInfo)(nil),              // 89: openim.agent.CompanySettingInfo
+	(*AuditLog)(nil),                        // 90: openim.agent.AuditLog
+	(*GetContextReq)(nil),                   // 91: openim.agent.GetContextReq
+	(*GetContextResp)(nil),                  // 92: openim.agent.GetContextResp
+	(*CreateAgentReq)(nil),                  // 93: openim.agent.CreateAgentReq
+	(*CreateAgentResp)(nil),                 // 94: openim.agent.CreateAgentResp
+	(*GetAgentReq)(nil),                     // 95: openim.agent.GetAgentReq
+	(*GetAgentResp)(nil),                    // 96: openim.agent.GetAgentResp
+	(*ListMyAgentsReq)(nil),                 // 97: openim.agent.ListMyAgentsReq
+	(*ListMyAgentsResp)(nil),                // 98: openim.agent.ListMyAgentsResp
+	(*SaveDraftReq)(nil),                    // 99: openim.agent.SaveDraftReq
+	(*SaveDraftResp)(nil),                   // 100: openim.agent.SaveDraftResp
+	(*RestoreDraftReq)(nil),                 // 101: openim.agent.RestoreDraftReq
+	(*RestoreDraftResp)(nil),                // 102: openim.agent.RestoreDraftResp
+	(*DeleteAgentReq)(nil),                  // 103: openim.agent.DeleteAgentReq
+	(*DeleteAgentResp)(nil),                 // 104: openim.agent.DeleteAgentResp
+	(*RestoreAgentReq)(nil),                 // 105: openim.agent.RestoreAgentReq
+	(*RestoreAgentResp)(nil),                // 106: openim.agent.RestoreAgentResp
+	(*ListCapabilitiesReq)(nil),             // 107: openim.agent.ListCapabilitiesReq
+	(*ListCapabilitiesResp)(nil),            // 108: openim.agent.ListCapabilitiesResp
+	(*PreviewRoleImportReq)(nil),            // 109: openim.agent.PreviewRoleImportReq
+	(*PreviewRoleImportResp)(nil),           // 110: openim.agent.PreviewRoleImportResp
+	(*ApplyRoleImportReq)(nil),              // 111: openim.agent.ApplyRoleImportReq
+	(*ApplyRoleImportResp)(nil),             // 112: openim.agent.ApplyRoleImportResp
+	(*ListTestRunsReq)(nil),                 // 113: openim.agent.ListTestRunsReq
+	(*ListTestRunsResp)(nil),                // 114: openim.agent.ListTestRunsResp
+	(*MarkTestRunReq)(nil),                  // 115: openim.agent.MarkTestRunReq
+	(*MarkTestRunResp)(nil),                 // 116: openim.agent.MarkTestRunResp
+	(*ReportTestRunReq)(nil),                // 117: openim.agent.ReportTestRunReq
+	(*ReportTestRunResp)(nil),               // 118: openim.agent.ReportTestRunResp
+	(*ListReleasesReq)(nil),                 // 119: openim.agent.ListReleasesReq
+	(*ListReleasesResp)(nil),                // 120: openim.agent.ListReleasesResp
+	(*GetSnapshotReq)(nil),                  // 121: openim.agent.GetSnapshotReq
+	(*GetSnapshotResp)(nil),                 // 122: openim.agent.GetSnapshotResp
+	(*SubmitCheckReq)(nil),                  // 123: openim.agent.SubmitCheckReq
+	(*SubmitCheckResp)(nil),                 // 124: openim.agent.SubmitCheckResp
+	(*ListMembersReq)(nil),                  // 125: openim.agent.ListMembersReq
+	(*ListMembersResp)(nil),                 // 126: openim.agent.ListMembersResp
+	(*SetMemberReq)(nil),                    // 127: openim.agent.SetMemberReq
+	(*SetMemberResp)(nil),                   // 128: openim.agent.SetMemberResp
+	(*RemoveMemberReq)(nil),                 // 129: openim.agent.RemoveMemberReq
+	(*RemoveMemberResp)(nil),                // 130: openim.agent.RemoveMemberResp
+	(*SetVisibleScopeReq)(nil),              // 131: openim.agent.SetVisibleScopeReq
+	(*SetVisibleScopeResp)(nil),             // 132: openim.agent.SetVisibleScopeResp
+	(*ListTemplatesReq)(nil),                // 133: openim.agent.ListTemplatesReq
+	(*ListTemplatesResp)(nil),               // 134: openim.agent.ListTemplatesResp
+	(*GetTemplateReq)(nil),                  // 135: openim.agent.GetTemplateReq
+	(*GetTemplateResp)(nil),                 // 136: openim.agent.GetTemplateResp
+	(*ListTagsReq)(nil),                     // 137: openim.agent.ListTagsReq
+	(*ListTagsResp)(nil),                    // 138: openim.agent.ListTagsResp
+	(*GetEligibilityReq)(nil),               // 139: openim.agent.GetEligibilityReq
+	(*GetEligibilityResp)(nil),              // 140: openim.agent.GetEligibilityResp
+	(*ListVersionsReq)(nil),                 // 141: openim.agent.ListVersionsReq
+	(*ListVersionsResp)(nil),                // 142: openim.agent.ListVersionsResp
+	(*DiffVersionReq)(nil),                  // 143: openim.agent.DiffVersionReq
+	(*DiffVersionResp)(nil),                 // 144: openim.agent.DiffVersionResp
+	(*SubmitReviewReq)(nil),                 // 145: openim.agent.SubmitReviewReq
+	(*SubmitReviewResp)(nil),                // 146: openim.agent.SubmitReviewResp
+	(*WithdrawReviewReq)(nil),               // 147: openim.agent.WithdrawReviewReq
+	(*WithdrawReviewResp)(nil),              // 148: openim.agent.WithdrawReviewResp
+	(*ListReviewsReq)(nil),                  // 149: openim.agent.ListReviewsReq
+	(*ListReviewsResp)(nil),                 // 150: openim.agent.ListReviewsResp
+	(*GetReviewReq)(nil),                    // 151: openim.agent.GetReviewReq
+	(*GetReviewResp)(nil),                   // 152: openim.agent.GetReviewResp
+	(*RetryReviewReq)(nil),                  // 153: openim.agent.RetryReviewReq
+	(*RetryReviewResp)(nil),                 // 154: openim.agent.RetryReviewResp
+	(*ListMarketReq)(nil),                   // 155: openim.agent.ListMarketReq
+	(*MarketItem)(nil),                      // 156: openim.agent.MarketItem
+	(*ListMarketResp)(nil),                  // 157: openim.agent.ListMarketResp
+	(*ListMyInstancesReq)(nil),              // 158: openim.agent.ListMyInstancesReq
+	(*ListMyInstancesResp)(nil),             // 159: openim.agent.ListMyInstancesResp
+	(*GetMyCloneReq)(nil),                   // 160: openim.agent.GetMyCloneReq
+	(*GetMyCloneResp)(nil),                  // 161: openim.agent.GetMyCloneResp
+	(*GetInstanceConfigReq)(nil),            // 162: openim.agent.GetInstanceConfigReq
+	(*GetInstanceConfigResp)(nil),           // 163: openim.agent.GetInstanceConfigResp
+	(*PrepareInstanceReq)(nil),              // 164: openim.agent.PrepareInstanceReq
+	(*PrepareInstanceResp)(nil),             // 165: openim.agent.PrepareInstanceResp
+	(*BindInstanceReq)(nil),                 // 166: openim.agent.BindInstanceReq
+	(*BindInstanceResp)(nil),                // 167: openim.agent.BindInstanceResp
+	(*RemoveInstanceReq)(nil),               // 168: openim.agent.RemoveInstanceReq
+	(*RemoveInstanceResp)(nil),              // 169: openim.agent.RemoveInstanceResp
+	(*GetInstanceEligibilityReq)(nil),       // 170: openim.agent.GetInstanceEligibilityReq
+	(*GetInstanceEligibilityResp)(nil),      // 171: openim.agent.GetInstanceEligibilityResp
+	(*Work)(nil),                            // 172: openim.agent.Work
+	(*WorkSupplement)(nil),                  // 173: openim.agent.WorkSupplement
+	(*GetWorksReq)(nil),                     // 174: openim.agent.GetWorksReq
+	(*GetWorksResp)(nil),                    // 175: openim.agent.GetWorksResp
+	(*ListWorksReq)(nil),                    // 176: openim.agent.ListWorksReq
+	(*ListWorksResp)(nil),                   // 177: openim.agent.ListWorksResp
+	(*GetWorkStatsReq)(nil),                 // 178: openim.agent.GetWorkStatsReq
+	(*GetWorkStatsResp)(nil),                // 179: openim.agent.GetWorkStatsResp
+	(*InstanceWorkCount)(nil),               // 180: openim.agent.InstanceWorkCount
+	(*StopWorkReq)(nil),                     // 181: openim.agent.StopWorkReq
+	(*StopWorkResp)(nil),                    // 182: openim.agent.StopWorkResp
+	(*CreateWorkReq)(nil),                   // 183: openim.agent.CreateWorkReq
+	(*CreateWorkResp)(nil),                  // 184: openim.agent.CreateWorkResp
+	(*StartWorkReq)(nil),                    // 185: openim.agent.StartWorkReq
+	(*StartWorkResp)(nil),                   // 186: openim.agent.StartWorkResp
+	(*RequeueWorksReq)(nil),                 // 187: openim.agent.RequeueWorksReq
+	(*RequeueWorksResp)(nil),                // 188: openim.agent.RequeueWorksResp
+	(*MarkInstanceReadReq)(nil),             // 189: openim.agent.MarkInstanceReadReq
+	(*MarkInstanceReadResp)(nil),            // 190: openim.agent.MarkInstanceReadResp
+	(*CheckWorkReq)(nil),                    // 191: openim.agent.CheckWorkReq
+	(*CheckWorkResp)(nil),                   // 192: openim.agent.CheckWorkResp
+	(*TakeWorkByTaskReq)(nil),               // 193: openim.agent.TakeWorkByTaskReq
+	(*TakeWorkByTaskResp)(nil),              // 194: openim.agent.TakeWorkByTaskResp
+	(*SyncWorkByTaskReq)(nil),               // 195: openim.agent.SyncWorkByTaskReq
+	(*SyncWorkByTaskResp)(nil),              // 196: openim.agent.SyncWorkByTaskResp
+	(*AbsorbSupplementReq)(nil),             // 197: openim.agent.AbsorbSupplementReq
+	(*AbsorbSupplementResp)(nil),            // 198: openim.agent.AbsorbSupplementResp
+	(*EndGroupWorksReq)(nil),                // 199: openim.agent.EndGroupWorksReq
+	(*EndGroupWorksResp)(nil),               // 200: openim.agent.EndGroupWorksResp
+	(*InstancesJoinedGroupReq)(nil),         // 201: openim.agent.InstancesJoinedGroupReq
+	(*InstancesJoinedGroupResp)(nil),        // 202: openim.agent.InstancesJoinedGroupResp
+	(*WorkEvent)(nil),                       // 203: openim.agent.WorkEvent
+	(*ListWorkEventsReq)(nil),               // 204: openim.agent.ListWorkEventsReq
+	(*ListWorkEventsResp)(nil),              // 205: openim.agent.ListWorkEventsResp
+	(*FeedbackMessage)(nil),                 // 206: openim.agent.FeedbackMessage
+	(*Feedback)(nil),                        // 207: openim.agent.Feedback
+	(*SubmitFeedbackReq)(nil),               // 208: openim.agent.SubmitFeedbackReq
+	(*SubmitFeedbackResp)(nil),              // 209: openim.agent.SubmitFeedbackResp
+	(*ListFeedbackReq)(nil),                 // 210: openim.agent.ListFeedbackReq
+	(*ListFeedbackResp)(nil),                // 211: openim.agent.ListFeedbackResp
+	(*HandoffWorkReq)(nil),                  // 212: openim.agent.HandoffWorkReq
+	(*HandoffWorkResp)(nil),                 // 213: openim.agent.HandoffWorkResp
+	(*CreateSubWorkReq)(nil),                // 214: openim.agent.CreateSubWorkReq
+	(*CreateSubWorkResp)(nil),               // 215: openim.agent.CreateSubWorkResp
+	(*ClaimSubWorkReq)(nil),                 // 216: openim.agent.ClaimSubWorkReq
+	(*ClaimSubWorkResp)(nil),                // 217: openim.agent.ClaimSubWorkResp
+	(*ReportSubWorkReq)(nil),                // 218: openim.agent.ReportSubWorkReq
+	(*ReportSubWorkResp)(nil),               // 219: openim.agent.ReportSubWorkResp
+	(*PublishWorkReq)(nil),                  // 220: openim.agent.PublishWorkReq
+	(*PublishWorkResp)(nil),                 // 221: openim.agent.PublishWorkResp
+	(*GroupMemberSetting)(nil),              // 222: openim.agent.GroupMemberSetting
+	(*GroupSetting)(nil),                    // 223: openim.agent.GroupSetting
+	(*GetGroupSettingReq)(nil),              // 224: openim.agent.GetGroupSettingReq
+	(*GetGroupSettingResp)(nil),             // 225: openim.agent.GetGroupSettingResp
+	(*SetGroupSettingReq)(nil),              // 226: openim.agent.SetGroupSettingReq
+	(*SetGroupSettingResp)(nil),             // 227: openim.agent.SetGroupSettingResp
+	(*ListGroupAgentsReq)(nil),              // 228: openim.agent.ListGroupAgentsReq
+	(*GroupAgent)(nil),                      // 229: openim.agent.GroupAgent
+	(*ListGroupAgentsResp)(nil),             // 230: openim.agent.ListGroupAgentsResp
+	(*InstanceSetting)(nil),                 // 231: openim.agent.InstanceSetting
+	(*GetInstanceSettingReq)(nil),           // 232: openim.agent.GetInstanceSettingReq
+	(*GetInstanceSettingResp)(nil),          // 233: openim.agent.GetInstanceSettingResp
+	(*SetInstanceSettingReq)(nil),           // 234: openim.agent.SetInstanceSettingReq
+	(*SetInstanceSettingResp)(nil),          // 235: openim.agent.SetInstanceSettingResp
+	(*Memory)(nil),                          // 236: openim.agent.Memory
+	(*ListMemoriesReq)(nil),                 // 237: openim.agent.ListMemoriesReq
+	(*ListMemoriesResp)(nil),                // 238: openim.agent.ListMemoriesResp
+	(*SaveMemoryReq)(nil),                   // 239: openim.agent.SaveMemoryReq
+	(*SaveMemoryResp)(nil),                  // 240: openim.agent.SaveMemoryResp
+	(*UpdateMemoryReq)(nil),                 // 241: openim.agent.UpdateMemoryReq
+	(*UpdateMemoryResp)(nil),                // 242: openim.agent.UpdateMemoryResp
+	(*DeleteMemoriesReq)(nil),               // 243: openim.agent.DeleteMemoriesReq
+	(*DeleteMemoriesResp)(nil),              // 244: openim.agent.DeleteMemoriesResp
+	(*Scope)(nil),                           // 245: openim.agent.Scope
+	(*ScopeDepartment)(nil),                 // 246: openim.agent.ScopeDepartment
+	(*PeopleRule)(nil),                      // 247: openim.agent.PeopleRule
+	(*PeopleGroup)(nil),                     // 248: openim.agent.PeopleGroup
+	(*ScopeName)(nil),                       // 249: openim.agent.ScopeName
+	(*ScopeOption)(nil),                     // 250: openim.agent.ScopeOption
+	(*PeopleGroupMember)(nil),               // 251: openim.agent.PeopleGroupMember
+	(*UserPeopleGroup)(nil),                 // 252: openim.agent.UserPeopleGroup
+	(*PeopleGroupRef)(nil),                  // 253: openim.agent.PeopleGroupRef
+	(*DescribeScopeReq)(nil),                // 254: openim.agent.DescribeScopeReq
+	(*DescribeScopeResp)(nil),               // 255: openim.agent.DescribeScopeResp
+	(*ScopeOptionsReq)(nil),                 // 256: openim.agent.ScopeOptionsReq
+	(*ScopeOptionsResp)(nil),                // 257: openim.agent.ScopeOptionsResp
+	(*AdminGetCompanySettingReq)(nil),       // 258: openim.agent.AdminGetCompanySettingReq
+	(*AdminGetCompanySettingResp)(nil),      // 259: openim.agent.AdminGetCompanySettingResp
+	(*AdminSetCompanySettingReq)(nil),       // 260: openim.agent.AdminSetCompanySettingReq
+	(*AdminSetCompanySettingResp)(nil),      // 261: openim.agent.AdminSetCompanySettingResp
+	(*AdminListCompanySettingsReq)(nil),     // 262: openim.agent.AdminListCompanySettingsReq
+	(*AdminListCompanySettingsResp)(nil),    // 263: openim.agent.AdminListCompanySettingsResp
+	(*AdminListCapabilitiesReq)(nil),        // 264: openim.agent.AdminListCapabilitiesReq
+	(*AdminListCapabilitiesResp)(nil),       // 265: openim.agent.AdminListCapabilitiesResp
+	(*AdminListTemplatesReq)(nil),           // 266: openim.agent.AdminListTemplatesReq
+	(*AdminListTemplatesResp)(nil),          // 267: openim.agent.AdminListTemplatesResp
+	(*AdminSaveTemplateReq)(nil),            // 268: openim.agent.AdminSaveTemplateReq
+	(*AdminSaveTemplateResp)(nil),           // 269: openim.agent.AdminSaveTemplateResp
+	(*AdminDeleteTemplateReq)(nil),          // 270: openim.agent.AdminDeleteTemplateReq
+	(*AdminDeleteTemplateResp)(nil),         // 271: openim.agent.AdminDeleteTemplateResp
+	(*AdminListTagsReq)(nil),                // 272: openim.agent.AdminListTagsReq
+	(*AdminListTagsResp)(nil),               // 273: openim.agent.AdminListTagsResp
+	(*AdminSaveTagReq)(nil),                 // 274: openim.agent.AdminSaveTagReq
+	(*AdminSaveTagResp)(nil),                // 275: openim.agent.AdminSaveTagResp
+	(*AdminDeleteTagReq)(nil),               // 276: openim.agent.AdminDeleteTagReq
+	(*AdminDeleteTagResp)(nil),              // 277: openim.agent.AdminDeleteTagResp
+	(*AdminListAgentsReq)(nil),              // 278: openim.agent.AdminListAgentsReq
+	(*AdminListAgentsResp)(nil),             // 279: openim.agent.AdminListAgentsResp
+	(*AgentStateCounts)(nil),                // 280: openim.agent.AgentStateCounts
+	(*AdminGetAgentConfigReq)(nil),          // 281: openim.agent.AdminGetAgentConfigReq
+	(*AdminGetAgentConfigResp)(nil),         // 282: openim.agent.AdminGetAgentConfigResp
+	(*AdminSetAgentMemberReq)(nil),          // 283: openim.agent.AdminSetAgentMemberReq
+	(*AdminSetAgentMemberResp)(nil),         // 284: openim.agent.AdminSetAgentMemberResp
+	(*AdminRemoveAgentMemberReq)(nil),       // 285: openim.agent.AdminRemoveAgentMemberReq
+	(*AdminRemoveAgentMemberResp)(nil),      // 286: openim.agent.AdminRemoveAgentMemberResp
+	(*AdminUpdateAgentReq)(nil),             // 287: openim.agent.AdminUpdateAgentReq
+	(*AdminUpdateAgentResp)(nil),            // 288: openim.agent.AdminUpdateAgentResp
+	(*AdminDisableAgentReq)(nil),            // 289: openim.agent.AdminDisableAgentReq
+	(*AdminDisableAgentResp)(nil),           // 290: openim.agent.AdminDisableAgentResp
+	(*AdminEnableAgentReq)(nil),             // 291: openim.agent.AdminEnableAgentReq
+	(*AdminEnableAgentResp)(nil),            // 292: openim.agent.AdminEnableAgentResp
+	(*AdminDelistAgentReq)(nil),             // 293: openim.agent.AdminDelistAgentReq
+	(*AdminDelistAgentResp)(nil),            // 294: openim.agent.AdminDelistAgentResp
+	(*AdminRelistAgentReq)(nil),             // 295: openim.agent.AdminRelistAgentReq
+	(*AdminRelistAgentResp)(nil),            // 296: openim.agent.AdminRelistAgentResp
+	(*AdminDeleteAgentReq)(nil),             // 297: openim.agent.AdminDeleteAgentReq
+	(*AdminDeleteAgentResp)(nil),            // 298: openim.agent.AdminDeleteAgentResp
+	(*AdminRestoreAgentReq)(nil),            // 299: openim.agent.AdminRestoreAgentReq
+	(*AdminRestoreAgentResp)(nil),           // 300: openim.agent.AdminRestoreAgentResp
+	(*AuditFilter)(nil),                     // 301: openim.agent.AuditFilter
+	(*AdminListAuditsReq)(nil),              // 302: openim.agent.AdminListAuditsReq
+	(*AdminListAuditsResp)(nil),             // 303: openim.agent.AdminListAuditsResp
+	(*AdminExportAuditsReq)(nil),            // 304: openim.agent.AdminExportAuditsReq
+	(*AdminExportAuditsResp)(nil),           // 305: openim.agent.AdminExportAuditsResp
+	(*AdminListReviewsReq)(nil),             // 306: openim.agent.AdminListReviewsReq
+	(*AdminReviewItem)(nil),                 // 307: openim.agent.AdminReviewItem
+	(*AdminListReviewsResp)(nil),            // 308: openim.agent.AdminListReviewsResp
+	(*AdminGetReviewReq)(nil),               // 309: openim.agent.AdminGetReviewReq
+	(*AdminGetReviewResp)(nil),              // 310: openim.agent.AdminGetReviewResp
+	(*AdminDecideReviewReq)(nil),            // 311: openim.agent.AdminDecideReviewReq
+	(*AdminDecideReviewResp)(nil),           // 312: openim.agent.AdminDecideReviewResp
+	(*AdminScopeOptionsReq)(nil),            // 313: openim.agent.AdminScopeOptionsReq
+	(*AdminScopeOptionsResp)(nil),           // 314: openim.agent.AdminScopeOptionsResp
+	(*AdminDescribeScopeReq)(nil),           // 315: openim.agent.AdminDescribeScopeReq
+	(*AdminDescribeScopeResp)(nil),          // 316: openim.agent.AdminDescribeScopeResp
+	(*AdminListPeopleGroupsReq)(nil),        // 317: openim.agent.AdminListPeopleGroupsReq
+	(*AdminListPeopleGroupsResp)(nil),       // 318: openim.agent.AdminListPeopleGroupsResp
+	(*AdminGetPeopleGroupReq)(nil),          // 319: openim.agent.AdminGetPeopleGroupReq
+	(*AdminGetPeopleGroupResp)(nil),         // 320: openim.agent.AdminGetPeopleGroupResp
+	(*AdminListPeopleGroupMembersReq)(nil),  // 321: openim.agent.AdminListPeopleGroupMembersReq
+	(*AdminListPeopleGroupMembersResp)(nil), // 322: openim.agent.AdminListPeopleGroupMembersResp
+	(*AdminListUserPeopleGroupsReq)(nil),    // 323: openim.agent.AdminListUserPeopleGroupsReq
+	(*AdminListUserPeopleGroupsResp)(nil),   // 324: openim.agent.AdminListUserPeopleGroupsResp
+	(*AdminSavePeopleGroupReq)(nil),         // 325: openim.agent.AdminSavePeopleGroupReq
+	(*AdminSavePeopleGroupResp)(nil),        // 326: openim.agent.AdminSavePeopleGroupResp
+	(*AdminDeletePeopleGroupReq)(nil),       // 327: openim.agent.AdminDeletePeopleGroupReq
+	(*AdminDeletePeopleGroupResp)(nil),      // 328: openim.agent.AdminDeletePeopleGroupResp
+	(*AdminAddPeopleGroupUsersReq)(nil),     // 329: openim.agent.AdminAddPeopleGroupUsersReq
+	(*AdminAddPeopleGroupUsersResp)(nil),    // 330: openim.agent.AdminAddPeopleGroupUsersResp
+	(*AdminRemovePeopleGroupUsersReq)(nil),  // 331: openim.agent.AdminRemovePeopleGroupUsersReq
+	(*AdminRemovePeopleGroupUsersResp)(nil), // 332: openim.agent.AdminRemovePeopleGroupUsersResp
+	(*ListInstanceToolsReq)(nil),            // 333: openim.agent.ListInstanceToolsReq
+	(*InstanceTool)(nil),                    // 334: openim.agent.InstanceTool
+	(*ListInstanceToolsResp)(nil),           // 335: openim.agent.ListInstanceToolsResp
+	nil,                                     // 336: openim.agent.CapabilityRef.FieldsEntry
+	nil,                                     // 337: openim.agent.WorkEvent.DetailEntry
+	(*wrapperspb.BoolValue)(nil),            // 338: openim.protobuf.BoolValue
+	(*sdkws.RequestPagination)(nil),         // 339: openim.sdkws.RequestPagination
 }
 var file_agent_agent_proto_depIdxs = []int32{
-	334, // 0: openim.agent.AgentDuty.main:type_name -> openim.protobuf.BoolValue
-	36,  // 1: openim.agent.RoleSetting.duties:type_name -> openim.agent.AgentDuty
+	338, // 0: openim.agent.AgentDuty.main:type_name -> openim.protobuf.BoolValue
+	37,  // 1: openim.agent.RoleSetting.duties:type_name -> openim.agent.AgentDuty
 	8,   // 2: openim.agent.CapabilityRef.type:type_name -> openim.agent.CapabilityType
-	332, // 3: openim.agent.CapabilityRef.fields:type_name -> openim.agent.CapabilityRef.FieldsEntry
-	39,  // 4: openim.agent.CapabilityRef.install:type_name -> openim.agent.CapabilityInstall
-	40,  // 5: openim.agent.CapabilityInstall.skill:type_name -> openim.agent.CapabilitySkillInstall
-	41,  // 6: openim.agent.CapabilityInstall.connector:type_name -> openim.agent.CapabilityConnectorInstall
-	42,  // 7: openim.agent.CapabilityConnectorInstall.authFields:type_name -> openim.agent.CapabilityAuthField
+	336, // 3: openim.agent.CapabilityRef.fields:type_name -> openim.agent.CapabilityRef.FieldsEntry
+	40,  // 4: openim.agent.CapabilityRef.install:type_name -> openim.agent.CapabilityInstall
+	41,  // 5: openim.agent.CapabilityInstall.skill:type_name -> openim.agent.CapabilitySkillInstall
+	42,  // 6: openim.agent.CapabilityInstall.connector:type_name -> openim.agent.CapabilityConnectorInstall
+	43,  // 7: openim.agent.CapabilityConnectorInstall.authFields:type_name -> openim.agent.CapabilityAuthField
 	12,  // 8: openim.agent.RoleImport.zone:type_name -> openim.agent.ImportZone
 	13,  // 9: openim.agent.RoleImport.mode:type_name -> openim.agent.ImportMode
 	11,  // 10: openim.agent.RoleImport.share:type_name -> openim.agent.KnowledgeShare
-	37,  // 11: openim.agent.AgentConfig.role:type_name -> openim.agent.RoleSetting
-	38,  // 12: openim.agent.AgentConfig.capabilities:type_name -> openim.agent.CapabilityRef
-	43,  // 13: openim.agent.AgentConfig.knowledge:type_name -> openim.agent.KnowledgeRef
-	44,  // 14: openim.agent.AgentConfig.memory:type_name -> openim.agent.MemorySetting
-	45,  // 15: openim.agent.AgentConfig.usage:type_name -> openim.agent.UsageSetting
-	46,  // 16: openim.agent.AgentConfig.imports:type_name -> openim.agent.RoleImport
+	38,  // 11: openim.agent.AgentConfig.role:type_name -> openim.agent.RoleSetting
+	39,  // 12: openim.agent.AgentConfig.capabilities:type_name -> openim.agent.CapabilityRef
+	44,  // 13: openim.agent.AgentConfig.knowledge:type_name -> openim.agent.KnowledgeRef
+	45,  // 14: openim.agent.AgentConfig.memory:type_name -> openim.agent.MemorySetting
+	46,  // 15: openim.agent.AgentConfig.usage:type_name -> openim.agent.UsageSetting
+	47,  // 16: openim.agent.AgentConfig.imports:type_name -> openim.agent.RoleImport
 	12,  // 17: openim.agent.AgentConfig.hiddenZones:type_name -> openim.agent.ImportZone
 	0,   // 18: openim.agent.AgentInfo.kind:type_name -> openim.agent.AgentKind
 	1,   // 19: openim.agent.AgentInfo.executor:type_name -> openim.agent.AgentExecutor
 	2,   // 20: openim.agent.AgentInfo.origin:type_name -> openim.agent.AgentOrigin
 	3,   // 21: openim.agent.AgentInfo.status:type_name -> openim.agent.AgentStatus
-	47,  // 22: openim.agent.AgentDraft.config:type_name -> openim.agent.AgentConfig
-	64,  // 23: openim.agent.AgentDraft.restoredFrom:type_name -> openim.agent.RestoredFrom
-	8,   // 24: openim.agent.CapabilityStatus.type:type_name -> openim.agent.CapabilityType
-	10,  // 25: openim.agent.CapabilityStatus.state:type_name -> openim.agent.CapabilityState
-	11,  // 26: openim.agent.KnowledgeMeta.share:type_name -> openim.agent.KnowledgeShare
-	4,   // 27: openim.agent.ReleaseInfo.scope:type_name -> openim.agent.ReleaseScope
-	54,  // 28: openim.agent.ReleaseInfo.disableMark:type_name -> openim.agent.StateMark
-	54,  // 29: openim.agent.ReleaseInfo.delistMark:type_name -> openim.agent.StateMark
-	4,   // 30: openim.agent.ReleaseLog.scope:type_name -> openim.agent.ReleaseScope
-	47,  // 31: openim.agent.AgentSnapshot.config:type_name -> openim.agent.AgentConfig
-	64,  // 32: openim.agent.AgentSnapshot.restoredFrom:type_name -> openim.agent.RestoredFrom
-	48,  // 33: openim.agent.AgentListItem.agent:type_name -> openim.agent.AgentInfo
-	55,  // 34: openim.agent.AgentListItem.release:type_name -> openim.agent.ReleaseInfo
-	5,   // 35: openim.agent.AgentListItem.state:type_name -> openim.agent.AgentState
-	6,   // 36: openim.agent.AgentListItem.myRole:type_name -> openim.agent.MemberRole
-	59,  // 37: openim.agent.AgentListItem.scopeSummary:type_name -> openim.agent.ScopeSummary
-	6,   // 38: openim.agent.AgentMember.role:type_name -> openim.agent.MemberRole
-	244, // 39: openim.agent.VisibleScopeInfo.scope:type_name -> openim.agent.Scope
-	18,  // 40: openim.agent.CheckIssue.item:type_name -> openim.agent.CheckItem
-	20,  // 41: openim.agent.CheckIssue.level:type_name -> openim.agent.IssueLevel
-	18,  // 42: openim.agent.CheckResult.item:type_name -> openim.agent.CheckItem
-	19,  // 43: openim.agent.CheckResult.state:type_name -> openim.agent.CheckState
-	62,  // 44: openim.agent.CheckResult.issues:type_name -> openim.agent.CheckIssue
-	28,  // 45: openim.agent.ChangeBlock.group:type_name -> openim.agent.ChangeGroup
-	28,  // 46: openim.agent.DiffItem.group:type_name -> openim.agent.ChangeGroup
-	29,  // 47: openim.agent.DiffItem.handling:type_name -> openim.agent.ChangeHandling
-	53,  // 48: openim.agent.DiffItem.knowledgeAdded:type_name -> openim.agent.KnowledgeMeta
-	53,  // 49: openim.agent.DiffItem.knowledgeRemoved:type_name -> openim.agent.KnowledgeMeta
-	4,   // 50: openim.agent.VersionEffect.scope:type_name -> openim.agent.ReleaseScope
-	4,   // 51: openim.agent.ReviewBrief.targetScope:type_name -> openim.agent.ReleaseScope
-	26,  // 52: openim.agent.ReviewBrief.status:type_name -> openim.agent.ReviewStatus
-	27,  // 53: openim.agent.ReviewBrief.effect:type_name -> openim.agent.EffectState
-	67,  // 54: openim.agent.VersionItem.effects:type_name -> openim.agent.VersionEffect
-	68,  // 55: openim.agent.VersionItem.reviews:type_name -> openim.agent.ReviewBrief
-	64,  // 56: openim.agent.VersionItem.restoredFrom:type_name -> openim.agent.RestoredFrom
-	65,  // 57: openim.agent.VersionItem.changes:type_name -> openim.agent.ChangeBlock
-	27,  // 58: openim.agent.EffectInfo.state:type_name -> openim.agent.EffectState
-	4,   // 59: openim.agent.ReviewInfo.targetScope:type_name -> openim.agent.ReleaseScope
-	26,  // 60: openim.agent.ReviewInfo.status:type_name -> openim.agent.ReviewStatus
-	70,  // 61: openim.agent.ReviewInfo.effect:type_name -> openim.agent.EffectInfo
-	65,  // 62: openim.agent.ReviewInfo.summary:type_name -> openim.agent.ChangeBlock
-	63,  // 63: openim.agent.ReviewInfo.checks:type_name -> openim.agent.CheckResult
-	15,  // 64: openim.agent.ReviewTest.result:type_name -> openim.agent.TestResult
-	16,  // 65: openim.agent.ReviewTest.verdict:type_name -> openim.agent.TestVerdict
-	14,  // 66: openim.agent.ReviewTest.mode:type_name -> openim.agent.TestMode
-	4,   // 67: openim.agent.Eligibility.scope:type_name -> openim.agent.ReleaseScope
-	75,  // 68: openim.agent.AgentProfile.capabilities:type_name -> openim.agent.ProfileCapability
-	8,   // 69: openim.agent.ProfileCapability.type:type_name -> openim.agent.CapabilityType
-	7,   // 70: openim.agent.AgentInstance.status:type_name -> openim.agent.InstanceStatus
-	76,  // 71: openim.agent.MyInstance.instance:type_name -> openim.agent.AgentInstance
-	74,  // 72: openim.agent.MyInstance.profile:type_name -> openim.agent.AgentProfile
-	8,   // 73: openim.agent.CapabilityItem.type:type_name -> openim.agent.CapabilityType
-	9,   // 74: openim.agent.CapabilityItem.location:type_name -> openim.agent.CapabilityLocation
-	78,  // 75: openim.agent.CapabilityItem.tools:type_name -> openim.agent.CapabilityTool
-	79,  // 76: openim.agent.CapabilityItem.fields:type_name -> openim.agent.CapabilityField
-	14,  // 77: openim.agent.TestRun.mode:type_name -> openim.agent.TestMode
-	81,  // 78: openim.agent.TestRun.events:type_name -> openim.agent.TestEvent
-	15,  // 79: openim.agent.TestRun.result:type_name -> openim.agent.TestResult
-	16,  // 80: openim.agent.TestRun.verdict:type_name -> openim.agent.TestVerdict
-	17,  // 81: openim.agent.DutyCoverageInfo.coverage:type_name -> openim.agent.DutyCoverage
-	21,  // 82: openim.agent.AgentTemplate.category:type_name -> openim.agent.TemplateCategory
-	37,  // 83: openim.agent.AgentTemplate.role:type_name -> openim.agent.RoleSetting
-	38,  // 84: openim.agent.AgentTemplate.capabilities:type_name -> openim.agent.CapabilityRef
-	87,  // 85: openim.agent.CompanySettingInfo.creatorScope:type_name -> openim.agent.CreatorScope
-	86,  // 86: openim.agent.CompanySettingInfo.limits:type_name -> openim.agent.AgentLimits
-	86,  // 87: openim.agent.CompanySettingInfo.effectiveLimits:type_name -> openim.agent.AgentLimits
-	24,  // 88: openim.agent.AuditLog.category:type_name -> openim.agent.AuditCategory
-	4,   // 89: openim.agent.AuditLog.scope:type_name -> openim.agent.ReleaseScope
-	22,  // 90: openim.agent.AuditLog.operatorRole:type_name -> openim.agent.OperatorRole
-	25,  // 91: openim.agent.AuditLog.result:type_name -> openim.agent.AuditResult
-	2,   // 92: openim.agent.CreateAgentReq.origin:type_name -> openim.agent.AgentOrigin
-	48,  // 93: openim.agent.CreateAgentResp.agent:type_name -> openim.agent.AgentInfo
-	50,  // 94: openim.agent.CreateAgentResp.draft:type_name -> openim.agent.AgentDraft
-	48,  // 95: openim.agent.GetAgentResp.agent:type_name -> openim.agent.AgentInfo
-	49,  // 96: openim.agent.GetAgentResp.permissions:type_name -> openim.agent.AgentPermissions
-	50,  // 97: openim.agent.GetAgentResp.draft:type_name -> openim.agent.AgentDraft
-	51,  // 98: openim.agent.GetAgentResp.capabilities:type_name -> openim.agent.CapabilityStatus
-	53,  // 99: openim.agent.GetAgentResp.knowledge:type_name -> openim.agent.KnowledgeMeta
-	52,  // 100: openim.agent.GetAgentResp.core:type_name -> openim.agent.CoreStatus
-	55,  // 101: openim.agent.GetAgentResp.release:type_name -> openim.agent.ReleaseInfo
-	61,  // 102: openim.agent.GetAgentResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
-	5,   // 103: openim.agent.GetAgentResp.state:type_name -> openim.agent.AgentState
-	6,   // 104: openim.agent.GetAgentResp.myRole:type_name -> openim.agent.MemberRole
-	335, // 105: openim.agent.ListMyAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	6,   // 106: openim.agent.ListMyAgentsReq.role:type_name -> openim.agent.MemberRole
-	58,  // 107: openim.agent.ListMyAgentsResp.agents:type_name -> openim.agent.AgentListItem
-	47,  // 108: openim.agent.SaveDraftReq.config:type_name -> openim.agent.AgentConfig
-	12,  // 109: openim.agent.SaveDraftReq.overwriteZones:type_name -> openim.agent.ImportZone
-	47,  // 110: openim.agent.SaveDraftResp.config:type_name -> openim.agent.AgentConfig
-	50,  // 111: openim.agent.RestoreDraftResp.draft:type_name -> openim.agent.AgentDraft
-	48,  // 112: openim.agent.RestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
-	8,   // 113: openim.agent.ListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
-	335, // 114: openim.agent.ListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	80,  // 115: openim.agent.ListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
-	11,  // 116: openim.agent.PreviewRoleImportResp.share:type_name -> openim.agent.KnowledgeShare
-	13,  // 117: openim.agent.ApplyRoleImportReq.mode:type_name -> openim.agent.ImportMode
-	12,  // 118: openim.agent.ApplyRoleImportReq.zone:type_name -> openim.agent.ImportZone
-	50,  // 119: openim.agent.ApplyRoleImportResp.draft:type_name -> openim.agent.AgentDraft
-	335, // 120: openim.agent.ListTestRunsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	82,  // 121: openim.agent.ListTestRunsResp.runs:type_name -> openim.agent.TestRun
-	83,  // 122: openim.agent.ListTestRunsResp.duties:type_name -> openim.agent.DutyCoverageInfo
-	16,  // 123: openim.agent.MarkTestRunReq.verdict:type_name -> openim.agent.TestVerdict
-	82,  // 124: openim.agent.MarkTestRunResp.run:type_name -> openim.agent.TestRun
-	14,  // 125: openim.agent.ReportTestRunReq.mode:type_name -> openim.agent.TestMode
-	81,  // 126: openim.agent.ReportTestRunReq.events:type_name -> openim.agent.TestEvent
-	15,  // 127: openim.agent.ReportTestRunReq.result:type_name -> openim.agent.TestResult
-	82,  // 128: openim.agent.ReportTestRunResp.run:type_name -> openim.agent.TestRun
-	335, // 129: openim.agent.ListReleasesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	56,  // 130: openim.agent.ListReleasesResp.logs:type_name -> openim.agent.ReleaseLog
-	55,  // 131: openim.agent.ListReleasesResp.release:type_name -> openim.agent.ReleaseInfo
-	57,  // 132: openim.agent.GetSnapshotResp.snapshot:type_name -> openim.agent.AgentSnapshot
-	63,  // 133: openim.agent.SubmitCheckResp.checks:type_name -> openim.agent.CheckResult
-	60,  // 134: openim.agent.ListMembersResp.members:type_name -> openim.agent.AgentMember
-	6,   // 135: openim.agent.SetMemberReq.role:type_name -> openim.agent.MemberRole
-	60,  // 136: openim.agent.SetMemberResp.member:type_name -> openim.agent.AgentMember
-	244, // 137: openim.agent.SetVisibleScopeReq.scope:type_name -> openim.agent.Scope
-	71,  // 138: openim.agent.SetVisibleScopeResp.review:type_name -> openim.agent.ReviewInfo
-	21,  // 139: openim.agent.ListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
-	335, // 140: openim.agent.ListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	84,  // 141: openim.agent.ListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
-	84,  // 142: openim.agent.GetTemplateResp.template:type_name -> openim.agent.AgentTemplate
-	85,  // 143: openim.agent.ListTagsResp.tags:type_name -> openim.agent.AgentTag
-	73,  // 144: openim.agent.GetEligibilityResp.eligibility:type_name -> openim.agent.Eligibility
-	74,  // 145: openim.agent.GetEligibilityResp.profile:type_name -> openim.agent.AgentProfile
-	335, // 146: openim.agent.ListVersionsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	69,  // 147: openim.agent.ListVersionsResp.versions:type_name -> openim.agent.VersionItem
-	66,  // 148: openim.agent.DiffVersionResp.items:type_name -> openim.agent.DiffItem
-	63,  // 149: openim.agent.SubmitReviewResp.checks:type_name -> openim.agent.CheckResult
-	71,  // 150: openim.agent.SubmitReviewResp.review:type_name -> openim.agent.ReviewInfo
-	71,  // 151: openim.agent.WithdrawReviewResp.review:type_name -> openim.agent.ReviewInfo
-	335, // 152: openim.agent.ListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	71,  // 153: openim.agent.ListReviewsResp.reviews:type_name -> openim.agent.ReviewInfo
-	71,  // 154: openim.agent.GetReviewResp.review:type_name -> openim.agent.ReviewInfo
-	45,  // 155: openim.agent.GetReviewResp.usage:type_name -> openim.agent.UsageSetting
-	38,  // 156: openim.agent.GetReviewResp.capabilities:type_name -> openim.agent.CapabilityRef
-	53,  // 157: openim.agent.GetReviewResp.knowledge:type_name -> openim.agent.KnowledgeMeta
-	72,  // 158: openim.agent.GetReviewResp.tests:type_name -> openim.agent.ReviewTest
-	244, // 159: openim.agent.GetReviewResp.visibleScope:type_name -> openim.agent.Scope
-	47,  // 160: openim.agent.GetReviewResp.config:type_name -> openim.agent.AgentConfig
-	66,  // 161: openim.agent.GetReviewResp.diff:type_name -> openim.agent.DiffItem
-	71,  // 162: openim.agent.RetryReviewResp.review:type_name -> openim.agent.ReviewInfo
-	335, // 163: openim.agent.ListMarketReq.pagination:type_name -> openim.sdkws.RequestPagination
-	74,  // 164: openim.agent.MarketItem.profile:type_name -> openim.agent.AgentProfile
-	155, // 165: openim.agent.ListMarketResp.items:type_name -> openim.agent.MarketItem
-	77,  // 166: openim.agent.ListMyInstancesResp.items:type_name -> openim.agent.MyInstance
-	48,  // 167: openim.agent.GetMyCloneResp.agent:type_name -> openim.agent.AgentInfo
-	76,  // 168: openim.agent.GetMyCloneResp.instance:type_name -> openim.agent.AgentInstance
-	55,  // 169: openim.agent.GetMyCloneResp.release:type_name -> openim.agent.ReleaseInfo
-	76,  // 170: openim.agent.GetInstanceConfigResp.instance:type_name -> openim.agent.AgentInstance
-	57,  // 171: openim.agent.GetInstanceConfigResp.snapshot:type_name -> openim.agent.AgentSnapshot
-	230, // 172: openim.agent.GetInstanceConfigResp.setting:type_name -> openim.agent.InstanceSetting
-	76,  // 173: openim.agent.PrepareInstanceResp.instance:type_name -> openim.agent.AgentInstance
-	74,  // 174: openim.agent.PrepareInstanceResp.profile:type_name -> openim.agent.AgentProfile
-	76,  // 175: openim.agent.BindInstanceResp.instance:type_name -> openim.agent.AgentInstance
-	76,  // 176: openim.agent.RemoveInstanceResp.instance:type_name -> openim.agent.AgentInstance
-	76,  // 177: openim.agent.GetInstanceEligibilityResp.instance:type_name -> openim.agent.AgentInstance
-	73,  // 178: openim.agent.GetInstanceEligibilityResp.eligibility:type_name -> openim.agent.Eligibility
-	30,  // 179: openim.agent.Work.status:type_name -> openim.agent.WorkStatus
-	172, // 180: openim.agent.Work.supplements:type_name -> openim.agent.WorkSupplement
-	31,  // 181: openim.agent.Work.tier:type_name -> openim.agent.GroupTier
-	32,  // 182: openim.agent.Work.publishMode:type_name -> openim.agent.GroupPublishMode
-	34,  // 183: openim.agent.Work.published:type_name -> openim.agent.WorkPublishState
-	33,  // 184: openim.agent.Work.waitKind:type_name -> openim.agent.WorkWaitKind
-	171, // 185: openim.agent.GetWorksResp.works:type_name -> openim.agent.Work
-	171, // 186: openim.agent.GetWorksResp.children:type_name -> openim.agent.Work
-	30,  // 187: openim.agent.ListWorksReq.statuses:type_name -> openim.agent.WorkStatus
-	335, // 188: openim.agent.ListWorksReq.pagination:type_name -> openim.sdkws.RequestPagination
-	171, // 189: openim.agent.ListWorksResp.works:type_name -> openim.agent.Work
-	179, // 190: openim.agent.GetWorkStatsResp.instances:type_name -> openim.agent.InstanceWorkCount
-	171, // 191: openim.agent.StopWorkResp.work:type_name -> openim.agent.Work
-	171, // 192: openim.agent.CreateWorkResp.work:type_name -> openim.agent.Work
-	171, // 193: openim.agent.StartWorkResp.work:type_name -> openim.agent.Work
-	171, // 194: openim.agent.RequeueWorksResp.works:type_name -> openim.agent.Work
-	171, // 195: openim.agent.CheckWorkResp.work:type_name -> openim.agent.Work
-	171, // 196: openim.agent.TakeWorkByTaskResp.work:type_name -> openim.agent.Work
-	171, // 197: openim.agent.AbsorbSupplementResp.work:type_name -> openim.agent.Work
-	30,  // 198: openim.agent.WorkEvent.status:type_name -> openim.agent.WorkStatus
-	333, // 199: openim.agent.WorkEvent.detail:type_name -> openim.agent.WorkEvent.DetailEntry
-	202, // 200: openim.agent.ListWorkEventsResp.events:type_name -> openim.agent.WorkEvent
-	205, // 201: openim.agent.Feedback.messages:type_name -> openim.agent.FeedbackMessage
-	205, // 202: openim.agent.SubmitFeedbackReq.messages:type_name -> openim.agent.FeedbackMessage
-	206, // 203: openim.agent.SubmitFeedbackResp.feedback:type_name -> openim.agent.Feedback
-	335, // 204: openim.agent.ListFeedbackReq.pagination:type_name -> openim.sdkws.RequestPagination
-	206, // 205: openim.agent.ListFeedbackResp.items:type_name -> openim.agent.Feedback
-	171, // 206: openim.agent.CreateSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 207: openim.agent.ClaimSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 208: openim.agent.ReportSubWorkResp.work:type_name -> openim.agent.Work
-	171, // 209: openim.agent.PublishWorkResp.work:type_name -> openim.agent.Work
-	31,  // 210: openim.agent.GroupMemberSetting.tier:type_name -> openim.agent.GroupTier
-	31,  // 211: openim.agent.GroupSetting.defaultTier:type_name -> openim.agent.GroupTier
-	221, // 212: openim.agent.GroupSetting.members:type_name -> openim.agent.GroupMemberSetting
-	32,  // 213: openim.agent.GroupSetting.publishMode:type_name -> openim.agent.GroupPublishMode
-	222, // 214: openim.agent.GetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
-	31,  // 215: openim.agent.GetGroupSettingResp.myTier:type_name -> openim.agent.GroupTier
-	31,  // 216: openim.agent.SetGroupSettingReq.defaultTier:type_name -> openim.agent.GroupTier
-	221, // 217: openim.agent.SetGroupSettingReq.members:type_name -> openim.agent.GroupMemberSetting
-	32,  // 218: openim.agent.SetGroupSettingReq.publishMode:type_name -> openim.agent.GroupPublishMode
-	222, // 219: openim.agent.SetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
-	32,  // 220: openim.agent.GroupAgent.publishMode:type_name -> openim.agent.GroupPublishMode
-	31,  // 221: openim.agent.GroupAgent.myTier:type_name -> openim.agent.GroupTier
-	35,  // 222: openim.agent.GroupAgent.hostConnection:type_name -> openim.agent.HostConnection
-	228, // 223: openim.agent.ListGroupAgentsResp.agents:type_name -> openim.agent.GroupAgent
-	230, // 224: openim.agent.GetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
-	230, // 225: openim.agent.SetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
-	235, // 226: openim.agent.ListMemoriesResp.memories:type_name -> openim.agent.Memory
-	230, // 227: openim.agent.ListMemoriesResp.setting:type_name -> openim.agent.InstanceSetting
-	235, // 228: openim.agent.SaveMemoryResp.memory:type_name -> openim.agent.Memory
-	235, // 229: openim.agent.UpdateMemoryResp.memory:type_name -> openim.agent.Memory
-	245, // 230: openim.agent.Scope.departments:type_name -> openim.agent.ScopeDepartment
-	245, // 231: openim.agent.PeopleRule.departments:type_name -> openim.agent.ScopeDepartment
-	246, // 232: openim.agent.PeopleGroup.rules:type_name -> openim.agent.PeopleRule
-	23,  // 233: openim.agent.ScopeName.type:type_name -> openim.agent.ScopeItemType
-	23,  // 234: openim.agent.ScopeOption.type:type_name -> openim.agent.ScopeItemType
-	248, // 235: openim.agent.DescribeScopeResp.names:type_name -> openim.agent.ScopeName
-	335, // 236: openim.agent.ScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	249, // 237: openim.agent.ScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
-	88,  // 238: openim.agent.AdminGetCompanySettingResp.setting:type_name -> openim.agent.CompanySettingInfo
-	334, // 239: openim.agent.AdminSetCompanySettingReq.enabled:type_name -> openim.protobuf.BoolValue
-	87,  // 240: openim.agent.AdminSetCompanySettingReq.creatorScope:type_name -> openim.agent.CreatorScope
-	86,  // 241: openim.agent.AdminSetCompanySettingReq.limits:type_name -> openim.agent.AgentLimits
-	335, // 242: openim.agent.AdminListCompanySettingsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	88,  // 243: openim.agent.AdminListCompanySettingsResp.settings:type_name -> openim.agent.CompanySettingInfo
-	8,   // 244: openim.agent.AdminListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
-	335, // 245: openim.agent.AdminListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	80,  // 246: openim.agent.AdminListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
-	21,  // 247: openim.agent.AdminListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
-	335, // 248: openim.agent.AdminListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
-	84,  // 249: openim.agent.AdminListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
-	84,  // 250: openim.agent.AdminSaveTemplateReq.template:type_name -> openim.agent.AgentTemplate
-	85,  // 251: openim.agent.AdminListTagsResp.tags:type_name -> openim.agent.AgentTag
-	85,  // 252: openim.agent.AdminSaveTagReq.tag:type_name -> openim.agent.AgentTag
-	3,   // 253: openim.agent.AdminListAgentsReq.status:type_name -> openim.agent.AgentStatus
-	335, // 254: openim.agent.AdminListAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	5,   // 255: openim.agent.AdminListAgentsReq.state:type_name -> openim.agent.AgentState
-	58,  // 256: openim.agent.AdminListAgentsResp.agents:type_name -> openim.agent.AgentListItem
-	279, // 257: openim.agent.AdminListAgentsResp.counts:type_name -> openim.agent.AgentStateCounts
-	48,  // 258: openim.agent.AdminGetAgentConfigResp.agent:type_name -> openim.agent.AgentInfo
-	47,  // 259: openim.agent.AdminGetAgentConfigResp.config:type_name -> openim.agent.AgentConfig
-	55,  // 260: openim.agent.AdminGetAgentConfigResp.release:type_name -> openim.agent.ReleaseInfo
-	60,  // 261: openim.agent.AdminGetAgentConfigResp.members:type_name -> openim.agent.AgentMember
-	61,  // 262: openim.agent.AdminGetAgentConfigResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
-	6,   // 263: openim.agent.AdminSetAgentMemberReq.role:type_name -> openim.agent.MemberRole
-	60,  // 264: openim.agent.AdminSetAgentMemberResp.member:type_name -> openim.agent.AgentMember
-	47,  // 265: openim.agent.AdminUpdateAgentReq.config:type_name -> openim.agent.AgentConfig
-	63,  // 266: openim.agent.AdminUpdateAgentResp.checks:type_name -> openim.agent.CheckResult
-	71,  // 267: openim.agent.AdminUpdateAgentResp.review:type_name -> openim.agent.ReviewInfo
-	55,  // 268: openim.agent.AdminUpdateAgentResp.release:type_name -> openim.agent.ReleaseInfo
-	5,   // 269: openim.agent.AdminEnableAgentResp.state:type_name -> openim.agent.AgentState
-	48,  // 270: openim.agent.AdminRestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
-	24,  // 271: openim.agent.AuditFilter.category:type_name -> openim.agent.AuditCategory
-	25,  // 272: openim.agent.AuditFilter.result:type_name -> openim.agent.AuditResult
-	300, // 273: openim.agent.AdminListAuditsReq.filter:type_name -> openim.agent.AuditFilter
-	335, // 274: openim.agent.AdminListAuditsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	89,  // 275: openim.agent.AdminListAuditsResp.logs:type_name -> openim.agent.AuditLog
-	300, // 276: openim.agent.AdminExportAuditsReq.filter:type_name -> openim.agent.AuditFilter
-	89,  // 277: openim.agent.AdminExportAuditsResp.logs:type_name -> openim.agent.AuditLog
-	26,  // 278: openim.agent.AdminListReviewsReq.statuses:type_name -> openim.agent.ReviewStatus
-	335, // 279: openim.agent.AdminListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	71,  // 280: openim.agent.AdminReviewItem.review:type_name -> openim.agent.ReviewInfo
-	306, // 281: openim.agent.AdminListReviewsResp.reviews:type_name -> openim.agent.AdminReviewItem
-	151, // 282: openim.agent.AdminGetReviewResp.detail:type_name -> openim.agent.GetReviewResp
-	71,  // 283: openim.agent.AdminDecideReviewResp.review:type_name -> openim.agent.ReviewInfo
-	23,  // 284: openim.agent.AdminScopeOptionsReq.type:type_name -> openim.agent.ScopeItemType
-	335, // 285: openim.agent.AdminScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	249, // 286: openim.agent.AdminScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
-	248, // 287: openim.agent.AdminDescribeScopeResp.names:type_name -> openim.agent.ScopeName
-	335, // 288: openim.agent.AdminListPeopleGroupsReq.pagination:type_name -> openim.sdkws.RequestPagination
-	247, // 289: openim.agent.AdminListPeopleGroupsResp.groups:type_name -> openim.agent.PeopleGroup
-	247, // 290: openim.agent.AdminGetPeopleGroupResp.group:type_name -> openim.agent.PeopleGroup
-	335, // 291: openim.agent.AdminListPeopleGroupMembersReq.pagination:type_name -> openim.sdkws.RequestPagination
-	250, // 292: openim.agent.AdminListPeopleGroupMembersResp.members:type_name -> openim.agent.PeopleGroupMember
-	251, // 293: openim.agent.AdminListUserPeopleGroupsResp.groups:type_name -> openim.agent.UserPeopleGroup
-	247, // 294: openim.agent.AdminSavePeopleGroupReq.group:type_name -> openim.agent.PeopleGroup
-	252, // 295: openim.agent.AdminDeletePeopleGroupResp.refs:type_name -> openim.agent.PeopleGroupRef
-	90,  // 296: openim.agent.Agent.getContext:input_type -> openim.agent.GetContextReq
-	92,  // 297: openim.agent.Agent.createAgent:input_type -> openim.agent.CreateAgentReq
-	94,  // 298: openim.agent.Agent.getAgent:input_type -> openim.agent.GetAgentReq
-	96,  // 299: openim.agent.Agent.listMyAgents:input_type -> openim.agent.ListMyAgentsReq
-	98,  // 300: openim.agent.Agent.saveDraft:input_type -> openim.agent.SaveDraftReq
-	100, // 301: openim.agent.Agent.restoreDraft:input_type -> openim.agent.RestoreDraftReq
-	102, // 302: openim.agent.Agent.deleteAgent:input_type -> openim.agent.DeleteAgentReq
-	104, // 303: openim.agent.Agent.restoreAgent:input_type -> openim.agent.RestoreAgentReq
-	106, // 304: openim.agent.Agent.listCapabilities:input_type -> openim.agent.ListCapabilitiesReq
-	108, // 305: openim.agent.Agent.previewRoleImport:input_type -> openim.agent.PreviewRoleImportReq
-	110, // 306: openim.agent.Agent.applyRoleImport:input_type -> openim.agent.ApplyRoleImportReq
-	112, // 307: openim.agent.Agent.listTestRuns:input_type -> openim.agent.ListTestRunsReq
-	114, // 308: openim.agent.Agent.markTestRun:input_type -> openim.agent.MarkTestRunReq
-	118, // 309: openim.agent.Agent.listReleases:input_type -> openim.agent.ListReleasesReq
-	120, // 310: openim.agent.Agent.getSnapshot:input_type -> openim.agent.GetSnapshotReq
-	122, // 311: openim.agent.Agent.submitCheck:input_type -> openim.agent.SubmitCheckReq
-	124, // 312: openim.agent.Agent.listMembers:input_type -> openim.agent.ListMembersReq
-	126, // 313: openim.agent.Agent.setMember:input_type -> openim.agent.SetMemberReq
-	128, // 314: openim.agent.Agent.removeMember:input_type -> openim.agent.RemoveMemberReq
-	130, // 315: openim.agent.Agent.setVisibleScope:input_type -> openim.agent.SetVisibleScopeReq
-	116, // 316: openim.agent.Agent.reportTestRun:input_type -> openim.agent.ReportTestRunReq
-	132, // 317: openim.agent.Agent.listTemplates:input_type -> openim.agent.ListTemplatesReq
-	134, // 318: openim.agent.Agent.getTemplate:input_type -> openim.agent.GetTemplateReq
-	136, // 319: openim.agent.Agent.listTags:input_type -> openim.agent.ListTagsReq
-	138, // 320: openim.agent.Agent.getEligibility:input_type -> openim.agent.GetEligibilityReq
-	140, // 321: openim.agent.Agent.listVersions:input_type -> openim.agent.ListVersionsReq
-	142, // 322: openim.agent.Agent.diffVersion:input_type -> openim.agent.DiffVersionReq
-	144, // 323: openim.agent.Agent.submitReview:input_type -> openim.agent.SubmitReviewReq
-	146, // 324: openim.agent.Agent.withdrawReview:input_type -> openim.agent.WithdrawReviewReq
-	148, // 325: openim.agent.Agent.listReviews:input_type -> openim.agent.ListReviewsReq
-	150, // 326: openim.agent.Agent.getReview:input_type -> openim.agent.GetReviewReq
-	152, // 327: openim.agent.Agent.retryReview:input_type -> openim.agent.RetryReviewReq
-	154, // 328: openim.agent.Agent.listMarket:input_type -> openim.agent.ListMarketReq
-	157, // 329: openim.agent.Agent.listMyInstances:input_type -> openim.agent.ListMyInstancesReq
-	159, // 330: openim.agent.Agent.getMyClone:input_type -> openim.agent.GetMyCloneReq
-	161, // 331: openim.agent.Agent.getInstanceConfig:input_type -> openim.agent.GetInstanceConfigReq
-	253, // 332: openim.agent.Agent.describeScope:input_type -> openim.agent.DescribeScopeReq
-	255, // 333: openim.agent.Agent.scopeOptions:input_type -> openim.agent.ScopeOptionsReq
-	173, // 334: openim.agent.Agent.getWorks:input_type -> openim.agent.GetWorksReq
-	175, // 335: openim.agent.Agent.listWorks:input_type -> openim.agent.ListWorksReq
-	177, // 336: openim.agent.Agent.getWorkStats:input_type -> openim.agent.GetWorkStatsReq
-	180, // 337: openim.agent.Agent.stopWork:input_type -> openim.agent.StopWorkReq
-	203, // 338: openim.agent.Agent.listWorkEvents:input_type -> openim.agent.ListWorkEventsReq
-	207, // 339: openim.agent.Agent.submitFeedback:input_type -> openim.agent.SubmitFeedbackReq
-	209, // 340: openim.agent.Agent.listFeedback:input_type -> openim.agent.ListFeedbackReq
-	211, // 341: openim.agent.Agent.handoffWork:input_type -> openim.agent.HandoffWorkReq
-	213, // 342: openim.agent.Agent.createSubWork:input_type -> openim.agent.CreateSubWorkReq
-	215, // 343: openim.agent.Agent.claimSubWork:input_type -> openim.agent.ClaimSubWorkReq
-	217, // 344: openim.agent.Agent.reportSubWork:input_type -> openim.agent.ReportSubWorkReq
-	219, // 345: openim.agent.Agent.publishWork:input_type -> openim.agent.PublishWorkReq
-	223, // 346: openim.agent.Agent.getGroupSetting:input_type -> openim.agent.GetGroupSettingReq
-	225, // 347: openim.agent.Agent.setGroupSetting:input_type -> openim.agent.SetGroupSettingReq
-	227, // 348: openim.agent.Agent.listGroupAgents:input_type -> openim.agent.ListGroupAgentsReq
-	231, // 349: openim.agent.Agent.getInstanceSetting:input_type -> openim.agent.GetInstanceSettingReq
-	233, // 350: openim.agent.Agent.setInstanceSetting:input_type -> openim.agent.SetInstanceSettingReq
-	236, // 351: openim.agent.Agent.listMemories:input_type -> openim.agent.ListMemoriesReq
-	238, // 352: openim.agent.Agent.saveMemory:input_type -> openim.agent.SaveMemoryReq
-	240, // 353: openim.agent.Agent.updateMemory:input_type -> openim.agent.UpdateMemoryReq
-	242, // 354: openim.agent.Agent.deleteMemories:input_type -> openim.agent.DeleteMemoriesReq
-	163, // 355: openim.agent.Agent.prepareInstance:input_type -> openim.agent.PrepareInstanceReq
-	165, // 356: openim.agent.Agent.bindInstance:input_type -> openim.agent.BindInstanceReq
-	167, // 357: openim.agent.Agent.removeInstance:input_type -> openim.agent.RemoveInstanceReq
-	169, // 358: openim.agent.Agent.getInstanceEligibility:input_type -> openim.agent.GetInstanceEligibilityReq
-	182, // 359: openim.agent.Agent.createWork:input_type -> openim.agent.CreateWorkReq
-	184, // 360: openim.agent.Agent.startWork:input_type -> openim.agent.StartWorkReq
-	186, // 361: openim.agent.Agent.requeueWorks:input_type -> openim.agent.RequeueWorksReq
-	188, // 362: openim.agent.Agent.markInstanceRead:input_type -> openim.agent.MarkInstanceReadReq
-	190, // 363: openim.agent.Agent.checkWork:input_type -> openim.agent.CheckWorkReq
-	192, // 364: openim.agent.Agent.takeWorkByTask:input_type -> openim.agent.TakeWorkByTaskReq
-	194, // 365: openim.agent.Agent.syncWorkByTask:input_type -> openim.agent.SyncWorkByTaskReq
-	196, // 366: openim.agent.Agent.absorbSupplement:input_type -> openim.agent.AbsorbSupplementReq
-	198, // 367: openim.agent.Agent.endGroupWorks:input_type -> openim.agent.EndGroupWorksReq
-	200, // 368: openim.agent.Agent.instancesJoinedGroup:input_type -> openim.agent.InstancesJoinedGroupReq
-	257, // 369: openim.agent.Agent.adminGetCompanySetting:input_type -> openim.agent.AdminGetCompanySettingReq
-	259, // 370: openim.agent.Agent.adminSetCompanySetting:input_type -> openim.agent.AdminSetCompanySettingReq
-	261, // 371: openim.agent.Agent.adminListCompanySettings:input_type -> openim.agent.AdminListCompanySettingsReq
-	263, // 372: openim.agent.Agent.adminListCapabilities:input_type -> openim.agent.AdminListCapabilitiesReq
-	265, // 373: openim.agent.Agent.adminListTemplates:input_type -> openim.agent.AdminListTemplatesReq
-	267, // 374: openim.agent.Agent.adminSaveTemplate:input_type -> openim.agent.AdminSaveTemplateReq
-	269, // 375: openim.agent.Agent.adminDeleteTemplate:input_type -> openim.agent.AdminDeleteTemplateReq
-	271, // 376: openim.agent.Agent.adminListTags:input_type -> openim.agent.AdminListTagsReq
-	273, // 377: openim.agent.Agent.adminSaveTag:input_type -> openim.agent.AdminSaveTagReq
-	275, // 378: openim.agent.Agent.adminDeleteTag:input_type -> openim.agent.AdminDeleteTagReq
-	277, // 379: openim.agent.Agent.adminListAgents:input_type -> openim.agent.AdminListAgentsReq
-	280, // 380: openim.agent.Agent.adminGetAgentConfig:input_type -> openim.agent.AdminGetAgentConfigReq
-	286, // 381: openim.agent.Agent.adminUpdateAgent:input_type -> openim.agent.AdminUpdateAgentReq
-	282, // 382: openim.agent.Agent.adminSetAgentMember:input_type -> openim.agent.AdminSetAgentMemberReq
-	284, // 383: openim.agent.Agent.adminRemoveAgentMember:input_type -> openim.agent.AdminRemoveAgentMemberReq
-	288, // 384: openim.agent.Agent.adminDisableAgent:input_type -> openim.agent.AdminDisableAgentReq
-	290, // 385: openim.agent.Agent.adminEnableAgent:input_type -> openim.agent.AdminEnableAgentReq
-	292, // 386: openim.agent.Agent.adminDelistAgent:input_type -> openim.agent.AdminDelistAgentReq
-	294, // 387: openim.agent.Agent.adminRelistAgent:input_type -> openim.agent.AdminRelistAgentReq
-	296, // 388: openim.agent.Agent.adminDeleteAgent:input_type -> openim.agent.AdminDeleteAgentReq
-	298, // 389: openim.agent.Agent.adminRestoreAgent:input_type -> openim.agent.AdminRestoreAgentReq
-	301, // 390: openim.agent.Agent.adminListAudits:input_type -> openim.agent.AdminListAuditsReq
-	303, // 391: openim.agent.Agent.adminExportAudits:input_type -> openim.agent.AdminExportAuditsReq
-	305, // 392: openim.agent.Agent.adminListReviews:input_type -> openim.agent.AdminListReviewsReq
-	308, // 393: openim.agent.Agent.adminGetReview:input_type -> openim.agent.AdminGetReviewReq
-	310, // 394: openim.agent.Agent.adminDecideReview:input_type -> openim.agent.AdminDecideReviewReq
-	314, // 395: openim.agent.Agent.adminDescribeScope:input_type -> openim.agent.AdminDescribeScopeReq
-	312, // 396: openim.agent.Agent.adminScopeOptions:input_type -> openim.agent.AdminScopeOptionsReq
-	316, // 397: openim.agent.Agent.adminListPeopleGroups:input_type -> openim.agent.AdminListPeopleGroupsReq
-	318, // 398: openim.agent.Agent.adminGetPeopleGroup:input_type -> openim.agent.AdminGetPeopleGroupReq
-	320, // 399: openim.agent.Agent.adminListPeopleGroupMembers:input_type -> openim.agent.AdminListPeopleGroupMembersReq
-	322, // 400: openim.agent.Agent.adminListUserPeopleGroups:input_type -> openim.agent.AdminListUserPeopleGroupsReq
-	324, // 401: openim.agent.Agent.adminSavePeopleGroup:input_type -> openim.agent.AdminSavePeopleGroupReq
-	326, // 402: openim.agent.Agent.adminDeletePeopleGroup:input_type -> openim.agent.AdminDeletePeopleGroupReq
-	328, // 403: openim.agent.Agent.adminAddPeopleGroupUsers:input_type -> openim.agent.AdminAddPeopleGroupUsersReq
-	330, // 404: openim.agent.Agent.adminRemovePeopleGroupUsers:input_type -> openim.agent.AdminRemovePeopleGroupUsersReq
-	91,  // 405: openim.agent.Agent.getContext:output_type -> openim.agent.GetContextResp
-	93,  // 406: openim.agent.Agent.createAgent:output_type -> openim.agent.CreateAgentResp
-	95,  // 407: openim.agent.Agent.getAgent:output_type -> openim.agent.GetAgentResp
-	97,  // 408: openim.agent.Agent.listMyAgents:output_type -> openim.agent.ListMyAgentsResp
-	99,  // 409: openim.agent.Agent.saveDraft:output_type -> openim.agent.SaveDraftResp
-	101, // 410: openim.agent.Agent.restoreDraft:output_type -> openim.agent.RestoreDraftResp
-	103, // 411: openim.agent.Agent.deleteAgent:output_type -> openim.agent.DeleteAgentResp
-	105, // 412: openim.agent.Agent.restoreAgent:output_type -> openim.agent.RestoreAgentResp
-	107, // 413: openim.agent.Agent.listCapabilities:output_type -> openim.agent.ListCapabilitiesResp
-	109, // 414: openim.agent.Agent.previewRoleImport:output_type -> openim.agent.PreviewRoleImportResp
-	111, // 415: openim.agent.Agent.applyRoleImport:output_type -> openim.agent.ApplyRoleImportResp
-	113, // 416: openim.agent.Agent.listTestRuns:output_type -> openim.agent.ListTestRunsResp
-	115, // 417: openim.agent.Agent.markTestRun:output_type -> openim.agent.MarkTestRunResp
-	119, // 418: openim.agent.Agent.listReleases:output_type -> openim.agent.ListReleasesResp
-	121, // 419: openim.agent.Agent.getSnapshot:output_type -> openim.agent.GetSnapshotResp
-	123, // 420: openim.agent.Agent.submitCheck:output_type -> openim.agent.SubmitCheckResp
-	125, // 421: openim.agent.Agent.listMembers:output_type -> openim.agent.ListMembersResp
-	127, // 422: openim.agent.Agent.setMember:output_type -> openim.agent.SetMemberResp
-	129, // 423: openim.agent.Agent.removeMember:output_type -> openim.agent.RemoveMemberResp
-	131, // 424: openim.agent.Agent.setVisibleScope:output_type -> openim.agent.SetVisibleScopeResp
-	117, // 425: openim.agent.Agent.reportTestRun:output_type -> openim.agent.ReportTestRunResp
-	133, // 426: openim.agent.Agent.listTemplates:output_type -> openim.agent.ListTemplatesResp
-	135, // 427: openim.agent.Agent.getTemplate:output_type -> openim.agent.GetTemplateResp
-	137, // 428: openim.agent.Agent.listTags:output_type -> openim.agent.ListTagsResp
-	139, // 429: openim.agent.Agent.getEligibility:output_type -> openim.agent.GetEligibilityResp
-	141, // 430: openim.agent.Agent.listVersions:output_type -> openim.agent.ListVersionsResp
-	143, // 431: openim.agent.Agent.diffVersion:output_type -> openim.agent.DiffVersionResp
-	145, // 432: openim.agent.Agent.submitReview:output_type -> openim.agent.SubmitReviewResp
-	147, // 433: openim.agent.Agent.withdrawReview:output_type -> openim.agent.WithdrawReviewResp
-	149, // 434: openim.agent.Agent.listReviews:output_type -> openim.agent.ListReviewsResp
-	151, // 435: openim.agent.Agent.getReview:output_type -> openim.agent.GetReviewResp
-	153, // 436: openim.agent.Agent.retryReview:output_type -> openim.agent.RetryReviewResp
-	156, // 437: openim.agent.Agent.listMarket:output_type -> openim.agent.ListMarketResp
-	158, // 438: openim.agent.Agent.listMyInstances:output_type -> openim.agent.ListMyInstancesResp
-	160, // 439: openim.agent.Agent.getMyClone:output_type -> openim.agent.GetMyCloneResp
-	162, // 440: openim.agent.Agent.getInstanceConfig:output_type -> openim.agent.GetInstanceConfigResp
-	254, // 441: openim.agent.Agent.describeScope:output_type -> openim.agent.DescribeScopeResp
-	256, // 442: openim.agent.Agent.scopeOptions:output_type -> openim.agent.ScopeOptionsResp
-	174, // 443: openim.agent.Agent.getWorks:output_type -> openim.agent.GetWorksResp
-	176, // 444: openim.agent.Agent.listWorks:output_type -> openim.agent.ListWorksResp
-	178, // 445: openim.agent.Agent.getWorkStats:output_type -> openim.agent.GetWorkStatsResp
-	181, // 446: openim.agent.Agent.stopWork:output_type -> openim.agent.StopWorkResp
-	204, // 447: openim.agent.Agent.listWorkEvents:output_type -> openim.agent.ListWorkEventsResp
-	208, // 448: openim.agent.Agent.submitFeedback:output_type -> openim.agent.SubmitFeedbackResp
-	210, // 449: openim.agent.Agent.listFeedback:output_type -> openim.agent.ListFeedbackResp
-	212, // 450: openim.agent.Agent.handoffWork:output_type -> openim.agent.HandoffWorkResp
-	214, // 451: openim.agent.Agent.createSubWork:output_type -> openim.agent.CreateSubWorkResp
-	216, // 452: openim.agent.Agent.claimSubWork:output_type -> openim.agent.ClaimSubWorkResp
-	218, // 453: openim.agent.Agent.reportSubWork:output_type -> openim.agent.ReportSubWorkResp
-	220, // 454: openim.agent.Agent.publishWork:output_type -> openim.agent.PublishWorkResp
-	224, // 455: openim.agent.Agent.getGroupSetting:output_type -> openim.agent.GetGroupSettingResp
-	226, // 456: openim.agent.Agent.setGroupSetting:output_type -> openim.agent.SetGroupSettingResp
-	229, // 457: openim.agent.Agent.listGroupAgents:output_type -> openim.agent.ListGroupAgentsResp
-	232, // 458: openim.agent.Agent.getInstanceSetting:output_type -> openim.agent.GetInstanceSettingResp
-	234, // 459: openim.agent.Agent.setInstanceSetting:output_type -> openim.agent.SetInstanceSettingResp
-	237, // 460: openim.agent.Agent.listMemories:output_type -> openim.agent.ListMemoriesResp
-	239, // 461: openim.agent.Agent.saveMemory:output_type -> openim.agent.SaveMemoryResp
-	241, // 462: openim.agent.Agent.updateMemory:output_type -> openim.agent.UpdateMemoryResp
-	243, // 463: openim.agent.Agent.deleteMemories:output_type -> openim.agent.DeleteMemoriesResp
-	164, // 464: openim.agent.Agent.prepareInstance:output_type -> openim.agent.PrepareInstanceResp
-	166, // 465: openim.agent.Agent.bindInstance:output_type -> openim.agent.BindInstanceResp
-	168, // 466: openim.agent.Agent.removeInstance:output_type -> openim.agent.RemoveInstanceResp
-	170, // 467: openim.agent.Agent.getInstanceEligibility:output_type -> openim.agent.GetInstanceEligibilityResp
-	183, // 468: openim.agent.Agent.createWork:output_type -> openim.agent.CreateWorkResp
-	185, // 469: openim.agent.Agent.startWork:output_type -> openim.agent.StartWorkResp
-	187, // 470: openim.agent.Agent.requeueWorks:output_type -> openim.agent.RequeueWorksResp
-	189, // 471: openim.agent.Agent.markInstanceRead:output_type -> openim.agent.MarkInstanceReadResp
-	191, // 472: openim.agent.Agent.checkWork:output_type -> openim.agent.CheckWorkResp
-	193, // 473: openim.agent.Agent.takeWorkByTask:output_type -> openim.agent.TakeWorkByTaskResp
-	195, // 474: openim.agent.Agent.syncWorkByTask:output_type -> openim.agent.SyncWorkByTaskResp
-	197, // 475: openim.agent.Agent.absorbSupplement:output_type -> openim.agent.AbsorbSupplementResp
-	199, // 476: openim.agent.Agent.endGroupWorks:output_type -> openim.agent.EndGroupWorksResp
-	201, // 477: openim.agent.Agent.instancesJoinedGroup:output_type -> openim.agent.InstancesJoinedGroupResp
-	258, // 478: openim.agent.Agent.adminGetCompanySetting:output_type -> openim.agent.AdminGetCompanySettingResp
-	260, // 479: openim.agent.Agent.adminSetCompanySetting:output_type -> openim.agent.AdminSetCompanySettingResp
-	262, // 480: openim.agent.Agent.adminListCompanySettings:output_type -> openim.agent.AdminListCompanySettingsResp
-	264, // 481: openim.agent.Agent.adminListCapabilities:output_type -> openim.agent.AdminListCapabilitiesResp
-	266, // 482: openim.agent.Agent.adminListTemplates:output_type -> openim.agent.AdminListTemplatesResp
-	268, // 483: openim.agent.Agent.adminSaveTemplate:output_type -> openim.agent.AdminSaveTemplateResp
-	270, // 484: openim.agent.Agent.adminDeleteTemplate:output_type -> openim.agent.AdminDeleteTemplateResp
-	272, // 485: openim.agent.Agent.adminListTags:output_type -> openim.agent.AdminListTagsResp
-	274, // 486: openim.agent.Agent.adminSaveTag:output_type -> openim.agent.AdminSaveTagResp
-	276, // 487: openim.agent.Agent.adminDeleteTag:output_type -> openim.agent.AdminDeleteTagResp
-	278, // 488: openim.agent.Agent.adminListAgents:output_type -> openim.agent.AdminListAgentsResp
-	281, // 489: openim.agent.Agent.adminGetAgentConfig:output_type -> openim.agent.AdminGetAgentConfigResp
-	287, // 490: openim.agent.Agent.adminUpdateAgent:output_type -> openim.agent.AdminUpdateAgentResp
-	283, // 491: openim.agent.Agent.adminSetAgentMember:output_type -> openim.agent.AdminSetAgentMemberResp
-	285, // 492: openim.agent.Agent.adminRemoveAgentMember:output_type -> openim.agent.AdminRemoveAgentMemberResp
-	289, // 493: openim.agent.Agent.adminDisableAgent:output_type -> openim.agent.AdminDisableAgentResp
-	291, // 494: openim.agent.Agent.adminEnableAgent:output_type -> openim.agent.AdminEnableAgentResp
-	293, // 495: openim.agent.Agent.adminDelistAgent:output_type -> openim.agent.AdminDelistAgentResp
-	295, // 496: openim.agent.Agent.adminRelistAgent:output_type -> openim.agent.AdminRelistAgentResp
-	297, // 497: openim.agent.Agent.adminDeleteAgent:output_type -> openim.agent.AdminDeleteAgentResp
-	299, // 498: openim.agent.Agent.adminRestoreAgent:output_type -> openim.agent.AdminRestoreAgentResp
-	302, // 499: openim.agent.Agent.adminListAudits:output_type -> openim.agent.AdminListAuditsResp
-	304, // 500: openim.agent.Agent.adminExportAudits:output_type -> openim.agent.AdminExportAuditsResp
-	307, // 501: openim.agent.Agent.adminListReviews:output_type -> openim.agent.AdminListReviewsResp
-	309, // 502: openim.agent.Agent.adminGetReview:output_type -> openim.agent.AdminGetReviewResp
-	311, // 503: openim.agent.Agent.adminDecideReview:output_type -> openim.agent.AdminDecideReviewResp
-	315, // 504: openim.agent.Agent.adminDescribeScope:output_type -> openim.agent.AdminDescribeScopeResp
-	313, // 505: openim.agent.Agent.adminScopeOptions:output_type -> openim.agent.AdminScopeOptionsResp
-	317, // 506: openim.agent.Agent.adminListPeopleGroups:output_type -> openim.agent.AdminListPeopleGroupsResp
-	319, // 507: openim.agent.Agent.adminGetPeopleGroup:output_type -> openim.agent.AdminGetPeopleGroupResp
-	321, // 508: openim.agent.Agent.adminListPeopleGroupMembers:output_type -> openim.agent.AdminListPeopleGroupMembersResp
-	323, // 509: openim.agent.Agent.adminListUserPeopleGroups:output_type -> openim.agent.AdminListUserPeopleGroupsResp
-	325, // 510: openim.agent.Agent.adminSavePeopleGroup:output_type -> openim.agent.AdminSavePeopleGroupResp
-	327, // 511: openim.agent.Agent.adminDeletePeopleGroup:output_type -> openim.agent.AdminDeletePeopleGroupResp
-	329, // 512: openim.agent.Agent.adminAddPeopleGroupUsers:output_type -> openim.agent.AdminAddPeopleGroupUsersResp
-	331, // 513: openim.agent.Agent.adminRemovePeopleGroupUsers:output_type -> openim.agent.AdminRemovePeopleGroupUsersResp
-	405, // [405:514] is the sub-list for method output_type
-	296, // [296:405] is the sub-list for method input_type
-	296, // [296:296] is the sub-list for extension type_name
-	296, // [296:296] is the sub-list for extension extendee
-	0,   // [0:296] is the sub-list for field type_name
+	36,  // 22: openim.agent.AgentInfo.runner:type_name -> openim.agent.AgentRunner
+	48,  // 23: openim.agent.AgentDraft.config:type_name -> openim.agent.AgentConfig
+	65,  // 24: openim.agent.AgentDraft.restoredFrom:type_name -> openim.agent.RestoredFrom
+	8,   // 25: openim.agent.CapabilityStatus.type:type_name -> openim.agent.CapabilityType
+	10,  // 26: openim.agent.CapabilityStatus.state:type_name -> openim.agent.CapabilityState
+	11,  // 27: openim.agent.KnowledgeMeta.share:type_name -> openim.agent.KnowledgeShare
+	4,   // 28: openim.agent.ReleaseInfo.scope:type_name -> openim.agent.ReleaseScope
+	55,  // 29: openim.agent.ReleaseInfo.disableMark:type_name -> openim.agent.StateMark
+	55,  // 30: openim.agent.ReleaseInfo.delistMark:type_name -> openim.agent.StateMark
+	4,   // 31: openim.agent.ReleaseLog.scope:type_name -> openim.agent.ReleaseScope
+	48,  // 32: openim.agent.AgentSnapshot.config:type_name -> openim.agent.AgentConfig
+	65,  // 33: openim.agent.AgentSnapshot.restoredFrom:type_name -> openim.agent.RestoredFrom
+	49,  // 34: openim.agent.AgentListItem.agent:type_name -> openim.agent.AgentInfo
+	56,  // 35: openim.agent.AgentListItem.release:type_name -> openim.agent.ReleaseInfo
+	5,   // 36: openim.agent.AgentListItem.state:type_name -> openim.agent.AgentState
+	6,   // 37: openim.agent.AgentListItem.myRole:type_name -> openim.agent.MemberRole
+	60,  // 38: openim.agent.AgentListItem.scopeSummary:type_name -> openim.agent.ScopeSummary
+	6,   // 39: openim.agent.AgentMember.role:type_name -> openim.agent.MemberRole
+	245, // 40: openim.agent.VisibleScopeInfo.scope:type_name -> openim.agent.Scope
+	18,  // 41: openim.agent.CheckIssue.item:type_name -> openim.agent.CheckItem
+	20,  // 42: openim.agent.CheckIssue.level:type_name -> openim.agent.IssueLevel
+	18,  // 43: openim.agent.CheckResult.item:type_name -> openim.agent.CheckItem
+	19,  // 44: openim.agent.CheckResult.state:type_name -> openim.agent.CheckState
+	63,  // 45: openim.agent.CheckResult.issues:type_name -> openim.agent.CheckIssue
+	28,  // 46: openim.agent.ChangeBlock.group:type_name -> openim.agent.ChangeGroup
+	28,  // 47: openim.agent.DiffItem.group:type_name -> openim.agent.ChangeGroup
+	29,  // 48: openim.agent.DiffItem.handling:type_name -> openim.agent.ChangeHandling
+	54,  // 49: openim.agent.DiffItem.knowledgeAdded:type_name -> openim.agent.KnowledgeMeta
+	54,  // 50: openim.agent.DiffItem.knowledgeRemoved:type_name -> openim.agent.KnowledgeMeta
+	4,   // 51: openim.agent.VersionEffect.scope:type_name -> openim.agent.ReleaseScope
+	4,   // 52: openim.agent.ReviewBrief.targetScope:type_name -> openim.agent.ReleaseScope
+	26,  // 53: openim.agent.ReviewBrief.status:type_name -> openim.agent.ReviewStatus
+	27,  // 54: openim.agent.ReviewBrief.effect:type_name -> openim.agent.EffectState
+	68,  // 55: openim.agent.VersionItem.effects:type_name -> openim.agent.VersionEffect
+	69,  // 56: openim.agent.VersionItem.reviews:type_name -> openim.agent.ReviewBrief
+	65,  // 57: openim.agent.VersionItem.restoredFrom:type_name -> openim.agent.RestoredFrom
+	66,  // 58: openim.agent.VersionItem.changes:type_name -> openim.agent.ChangeBlock
+	27,  // 59: openim.agent.EffectInfo.state:type_name -> openim.agent.EffectState
+	4,   // 60: openim.agent.ReviewInfo.targetScope:type_name -> openim.agent.ReleaseScope
+	26,  // 61: openim.agent.ReviewInfo.status:type_name -> openim.agent.ReviewStatus
+	71,  // 62: openim.agent.ReviewInfo.effect:type_name -> openim.agent.EffectInfo
+	66,  // 63: openim.agent.ReviewInfo.summary:type_name -> openim.agent.ChangeBlock
+	64,  // 64: openim.agent.ReviewInfo.checks:type_name -> openim.agent.CheckResult
+	15,  // 65: openim.agent.ReviewTest.result:type_name -> openim.agent.TestResult
+	16,  // 66: openim.agent.ReviewTest.verdict:type_name -> openim.agent.TestVerdict
+	14,  // 67: openim.agent.ReviewTest.mode:type_name -> openim.agent.TestMode
+	4,   // 68: openim.agent.Eligibility.scope:type_name -> openim.agent.ReleaseScope
+	76,  // 69: openim.agent.AgentProfile.capabilities:type_name -> openim.agent.ProfileCapability
+	36,  // 70: openim.agent.AgentProfile.runner:type_name -> openim.agent.AgentRunner
+	8,   // 71: openim.agent.ProfileCapability.type:type_name -> openim.agent.CapabilityType
+	7,   // 72: openim.agent.AgentInstance.status:type_name -> openim.agent.InstanceStatus
+	77,  // 73: openim.agent.MyInstance.instance:type_name -> openim.agent.AgentInstance
+	75,  // 74: openim.agent.MyInstance.profile:type_name -> openim.agent.AgentProfile
+	8,   // 75: openim.agent.CapabilityItem.type:type_name -> openim.agent.CapabilityType
+	9,   // 76: openim.agent.CapabilityItem.location:type_name -> openim.agent.CapabilityLocation
+	79,  // 77: openim.agent.CapabilityItem.tools:type_name -> openim.agent.CapabilityTool
+	80,  // 78: openim.agent.CapabilityItem.fields:type_name -> openim.agent.CapabilityField
+	14,  // 79: openim.agent.TestRun.mode:type_name -> openim.agent.TestMode
+	82,  // 80: openim.agent.TestRun.events:type_name -> openim.agent.TestEvent
+	15,  // 81: openim.agent.TestRun.result:type_name -> openim.agent.TestResult
+	16,  // 82: openim.agent.TestRun.verdict:type_name -> openim.agent.TestVerdict
+	17,  // 83: openim.agent.DutyCoverageInfo.coverage:type_name -> openim.agent.DutyCoverage
+	21,  // 84: openim.agent.AgentTemplate.category:type_name -> openim.agent.TemplateCategory
+	38,  // 85: openim.agent.AgentTemplate.role:type_name -> openim.agent.RoleSetting
+	39,  // 86: openim.agent.AgentTemplate.capabilities:type_name -> openim.agent.CapabilityRef
+	88,  // 87: openim.agent.CompanySettingInfo.creatorScope:type_name -> openim.agent.CreatorScope
+	87,  // 88: openim.agent.CompanySettingInfo.limits:type_name -> openim.agent.AgentLimits
+	87,  // 89: openim.agent.CompanySettingInfo.effectiveLimits:type_name -> openim.agent.AgentLimits
+	24,  // 90: openim.agent.AuditLog.category:type_name -> openim.agent.AuditCategory
+	4,   // 91: openim.agent.AuditLog.scope:type_name -> openim.agent.ReleaseScope
+	22,  // 92: openim.agent.AuditLog.operatorRole:type_name -> openim.agent.OperatorRole
+	25,  // 93: openim.agent.AuditLog.result:type_name -> openim.agent.AuditResult
+	2,   // 94: openim.agent.CreateAgentReq.origin:type_name -> openim.agent.AgentOrigin
+	36,  // 95: openim.agent.CreateAgentReq.runner:type_name -> openim.agent.AgentRunner
+	49,  // 96: openim.agent.CreateAgentResp.agent:type_name -> openim.agent.AgentInfo
+	51,  // 97: openim.agent.CreateAgentResp.draft:type_name -> openim.agent.AgentDraft
+	49,  // 98: openim.agent.GetAgentResp.agent:type_name -> openim.agent.AgentInfo
+	50,  // 99: openim.agent.GetAgentResp.permissions:type_name -> openim.agent.AgentPermissions
+	51,  // 100: openim.agent.GetAgentResp.draft:type_name -> openim.agent.AgentDraft
+	52,  // 101: openim.agent.GetAgentResp.capabilities:type_name -> openim.agent.CapabilityStatus
+	54,  // 102: openim.agent.GetAgentResp.knowledge:type_name -> openim.agent.KnowledgeMeta
+	53,  // 103: openim.agent.GetAgentResp.core:type_name -> openim.agent.CoreStatus
+	56,  // 104: openim.agent.GetAgentResp.release:type_name -> openim.agent.ReleaseInfo
+	62,  // 105: openim.agent.GetAgentResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
+	5,   // 106: openim.agent.GetAgentResp.state:type_name -> openim.agent.AgentState
+	6,   // 107: openim.agent.GetAgentResp.myRole:type_name -> openim.agent.MemberRole
+	339, // 108: openim.agent.ListMyAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	6,   // 109: openim.agent.ListMyAgentsReq.role:type_name -> openim.agent.MemberRole
+	59,  // 110: openim.agent.ListMyAgentsResp.agents:type_name -> openim.agent.AgentListItem
+	48,  // 111: openim.agent.SaveDraftReq.config:type_name -> openim.agent.AgentConfig
+	12,  // 112: openim.agent.SaveDraftReq.overwriteZones:type_name -> openim.agent.ImportZone
+	48,  // 113: openim.agent.SaveDraftResp.config:type_name -> openim.agent.AgentConfig
+	51,  // 114: openim.agent.RestoreDraftResp.draft:type_name -> openim.agent.AgentDraft
+	49,  // 115: openim.agent.RestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
+	8,   // 116: openim.agent.ListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
+	339, // 117: openim.agent.ListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	81,  // 118: openim.agent.ListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
+	11,  // 119: openim.agent.PreviewRoleImportResp.share:type_name -> openim.agent.KnowledgeShare
+	13,  // 120: openim.agent.ApplyRoleImportReq.mode:type_name -> openim.agent.ImportMode
+	12,  // 121: openim.agent.ApplyRoleImportReq.zone:type_name -> openim.agent.ImportZone
+	51,  // 122: openim.agent.ApplyRoleImportResp.draft:type_name -> openim.agent.AgentDraft
+	339, // 123: openim.agent.ListTestRunsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	83,  // 124: openim.agent.ListTestRunsResp.runs:type_name -> openim.agent.TestRun
+	84,  // 125: openim.agent.ListTestRunsResp.duties:type_name -> openim.agent.DutyCoverageInfo
+	16,  // 126: openim.agent.MarkTestRunReq.verdict:type_name -> openim.agent.TestVerdict
+	83,  // 127: openim.agent.MarkTestRunResp.run:type_name -> openim.agent.TestRun
+	14,  // 128: openim.agent.ReportTestRunReq.mode:type_name -> openim.agent.TestMode
+	82,  // 129: openim.agent.ReportTestRunReq.events:type_name -> openim.agent.TestEvent
+	15,  // 130: openim.agent.ReportTestRunReq.result:type_name -> openim.agent.TestResult
+	83,  // 131: openim.agent.ReportTestRunResp.run:type_name -> openim.agent.TestRun
+	339, // 132: openim.agent.ListReleasesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	57,  // 133: openim.agent.ListReleasesResp.logs:type_name -> openim.agent.ReleaseLog
+	56,  // 134: openim.agent.ListReleasesResp.release:type_name -> openim.agent.ReleaseInfo
+	58,  // 135: openim.agent.GetSnapshotResp.snapshot:type_name -> openim.agent.AgentSnapshot
+	64,  // 136: openim.agent.SubmitCheckResp.checks:type_name -> openim.agent.CheckResult
+	61,  // 137: openim.agent.ListMembersResp.members:type_name -> openim.agent.AgentMember
+	6,   // 138: openim.agent.SetMemberReq.role:type_name -> openim.agent.MemberRole
+	61,  // 139: openim.agent.SetMemberResp.member:type_name -> openim.agent.AgentMember
+	245, // 140: openim.agent.SetVisibleScopeReq.scope:type_name -> openim.agent.Scope
+	72,  // 141: openim.agent.SetVisibleScopeResp.review:type_name -> openim.agent.ReviewInfo
+	21,  // 142: openim.agent.ListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
+	339, // 143: openim.agent.ListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	85,  // 144: openim.agent.ListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
+	85,  // 145: openim.agent.GetTemplateResp.template:type_name -> openim.agent.AgentTemplate
+	86,  // 146: openim.agent.ListTagsResp.tags:type_name -> openim.agent.AgentTag
+	74,  // 147: openim.agent.GetEligibilityResp.eligibility:type_name -> openim.agent.Eligibility
+	75,  // 148: openim.agent.GetEligibilityResp.profile:type_name -> openim.agent.AgentProfile
+	339, // 149: openim.agent.ListVersionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	70,  // 150: openim.agent.ListVersionsResp.versions:type_name -> openim.agent.VersionItem
+	67,  // 151: openim.agent.DiffVersionResp.items:type_name -> openim.agent.DiffItem
+	64,  // 152: openim.agent.SubmitReviewResp.checks:type_name -> openim.agent.CheckResult
+	72,  // 153: openim.agent.SubmitReviewResp.review:type_name -> openim.agent.ReviewInfo
+	72,  // 154: openim.agent.WithdrawReviewResp.review:type_name -> openim.agent.ReviewInfo
+	339, // 155: openim.agent.ListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	72,  // 156: openim.agent.ListReviewsResp.reviews:type_name -> openim.agent.ReviewInfo
+	72,  // 157: openim.agent.GetReviewResp.review:type_name -> openim.agent.ReviewInfo
+	46,  // 158: openim.agent.GetReviewResp.usage:type_name -> openim.agent.UsageSetting
+	39,  // 159: openim.agent.GetReviewResp.capabilities:type_name -> openim.agent.CapabilityRef
+	54,  // 160: openim.agent.GetReviewResp.knowledge:type_name -> openim.agent.KnowledgeMeta
+	73,  // 161: openim.agent.GetReviewResp.tests:type_name -> openim.agent.ReviewTest
+	245, // 162: openim.agent.GetReviewResp.visibleScope:type_name -> openim.agent.Scope
+	48,  // 163: openim.agent.GetReviewResp.config:type_name -> openim.agent.AgentConfig
+	67,  // 164: openim.agent.GetReviewResp.diff:type_name -> openim.agent.DiffItem
+	72,  // 165: openim.agent.RetryReviewResp.review:type_name -> openim.agent.ReviewInfo
+	339, // 166: openim.agent.ListMarketReq.pagination:type_name -> openim.sdkws.RequestPagination
+	75,  // 167: openim.agent.MarketItem.profile:type_name -> openim.agent.AgentProfile
+	156, // 168: openim.agent.ListMarketResp.items:type_name -> openim.agent.MarketItem
+	78,  // 169: openim.agent.ListMyInstancesResp.items:type_name -> openim.agent.MyInstance
+	49,  // 170: openim.agent.GetMyCloneResp.agent:type_name -> openim.agent.AgentInfo
+	77,  // 171: openim.agent.GetMyCloneResp.instance:type_name -> openim.agent.AgentInstance
+	56,  // 172: openim.agent.GetMyCloneResp.release:type_name -> openim.agent.ReleaseInfo
+	77,  // 173: openim.agent.GetInstanceConfigResp.instance:type_name -> openim.agent.AgentInstance
+	58,  // 174: openim.agent.GetInstanceConfigResp.snapshot:type_name -> openim.agent.AgentSnapshot
+	231, // 175: openim.agent.GetInstanceConfigResp.setting:type_name -> openim.agent.InstanceSetting
+	77,  // 176: openim.agent.PrepareInstanceResp.instance:type_name -> openim.agent.AgentInstance
+	75,  // 177: openim.agent.PrepareInstanceResp.profile:type_name -> openim.agent.AgentProfile
+	77,  // 178: openim.agent.BindInstanceResp.instance:type_name -> openim.agent.AgentInstance
+	77,  // 179: openim.agent.RemoveInstanceResp.instance:type_name -> openim.agent.AgentInstance
+	77,  // 180: openim.agent.GetInstanceEligibilityResp.instance:type_name -> openim.agent.AgentInstance
+	74,  // 181: openim.agent.GetInstanceEligibilityResp.eligibility:type_name -> openim.agent.Eligibility
+	30,  // 182: openim.agent.Work.status:type_name -> openim.agent.WorkStatus
+	173, // 183: openim.agent.Work.supplements:type_name -> openim.agent.WorkSupplement
+	31,  // 184: openim.agent.Work.tier:type_name -> openim.agent.GroupTier
+	32,  // 185: openim.agent.Work.publishMode:type_name -> openim.agent.GroupPublishMode
+	34,  // 186: openim.agent.Work.published:type_name -> openim.agent.WorkPublishState
+	33,  // 187: openim.agent.Work.waitKind:type_name -> openim.agent.WorkWaitKind
+	172, // 188: openim.agent.GetWorksResp.works:type_name -> openim.agent.Work
+	172, // 189: openim.agent.GetWorksResp.children:type_name -> openim.agent.Work
+	30,  // 190: openim.agent.ListWorksReq.statuses:type_name -> openim.agent.WorkStatus
+	339, // 191: openim.agent.ListWorksReq.pagination:type_name -> openim.sdkws.RequestPagination
+	172, // 192: openim.agent.ListWorksResp.works:type_name -> openim.agent.Work
+	180, // 193: openim.agent.GetWorkStatsResp.instances:type_name -> openim.agent.InstanceWorkCount
+	172, // 194: openim.agent.StopWorkResp.work:type_name -> openim.agent.Work
+	172, // 195: openim.agent.CreateWorkResp.work:type_name -> openim.agent.Work
+	172, // 196: openim.agent.StartWorkResp.work:type_name -> openim.agent.Work
+	172, // 197: openim.agent.RequeueWorksResp.works:type_name -> openim.agent.Work
+	172, // 198: openim.agent.CheckWorkResp.work:type_name -> openim.agent.Work
+	172, // 199: openim.agent.TakeWorkByTaskResp.work:type_name -> openim.agent.Work
+	172, // 200: openim.agent.AbsorbSupplementResp.work:type_name -> openim.agent.Work
+	30,  // 201: openim.agent.WorkEvent.status:type_name -> openim.agent.WorkStatus
+	337, // 202: openim.agent.WorkEvent.detail:type_name -> openim.agent.WorkEvent.DetailEntry
+	203, // 203: openim.agent.ListWorkEventsResp.events:type_name -> openim.agent.WorkEvent
+	206, // 204: openim.agent.Feedback.messages:type_name -> openim.agent.FeedbackMessage
+	206, // 205: openim.agent.SubmitFeedbackReq.messages:type_name -> openim.agent.FeedbackMessage
+	207, // 206: openim.agent.SubmitFeedbackResp.feedback:type_name -> openim.agent.Feedback
+	339, // 207: openim.agent.ListFeedbackReq.pagination:type_name -> openim.sdkws.RequestPagination
+	207, // 208: openim.agent.ListFeedbackResp.items:type_name -> openim.agent.Feedback
+	172, // 209: openim.agent.CreateSubWorkResp.work:type_name -> openim.agent.Work
+	172, // 210: openim.agent.ClaimSubWorkResp.work:type_name -> openim.agent.Work
+	172, // 211: openim.agent.ReportSubWorkResp.work:type_name -> openim.agent.Work
+	172, // 212: openim.agent.PublishWorkResp.work:type_name -> openim.agent.Work
+	31,  // 213: openim.agent.GroupMemberSetting.tier:type_name -> openim.agent.GroupTier
+	31,  // 214: openim.agent.GroupSetting.defaultTier:type_name -> openim.agent.GroupTier
+	222, // 215: openim.agent.GroupSetting.members:type_name -> openim.agent.GroupMemberSetting
+	32,  // 216: openim.agent.GroupSetting.publishMode:type_name -> openim.agent.GroupPublishMode
+	223, // 217: openim.agent.GetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
+	31,  // 218: openim.agent.GetGroupSettingResp.myTier:type_name -> openim.agent.GroupTier
+	31,  // 219: openim.agent.SetGroupSettingReq.defaultTier:type_name -> openim.agent.GroupTier
+	222, // 220: openim.agent.SetGroupSettingReq.members:type_name -> openim.agent.GroupMemberSetting
+	32,  // 221: openim.agent.SetGroupSettingReq.publishMode:type_name -> openim.agent.GroupPublishMode
+	223, // 222: openim.agent.SetGroupSettingResp.setting:type_name -> openim.agent.GroupSetting
+	32,  // 223: openim.agent.GroupAgent.publishMode:type_name -> openim.agent.GroupPublishMode
+	31,  // 224: openim.agent.GroupAgent.myTier:type_name -> openim.agent.GroupTier
+	35,  // 225: openim.agent.GroupAgent.hostConnection:type_name -> openim.agent.HostConnection
+	229, // 226: openim.agent.ListGroupAgentsResp.agents:type_name -> openim.agent.GroupAgent
+	231, // 227: openim.agent.GetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
+	231, // 228: openim.agent.SetInstanceSettingResp.setting:type_name -> openim.agent.InstanceSetting
+	236, // 229: openim.agent.ListMemoriesResp.memories:type_name -> openim.agent.Memory
+	231, // 230: openim.agent.ListMemoriesResp.setting:type_name -> openim.agent.InstanceSetting
+	236, // 231: openim.agent.SaveMemoryResp.memory:type_name -> openim.agent.Memory
+	236, // 232: openim.agent.UpdateMemoryResp.memory:type_name -> openim.agent.Memory
+	246, // 233: openim.agent.Scope.departments:type_name -> openim.agent.ScopeDepartment
+	246, // 234: openim.agent.PeopleRule.departments:type_name -> openim.agent.ScopeDepartment
+	247, // 235: openim.agent.PeopleGroup.rules:type_name -> openim.agent.PeopleRule
+	23,  // 236: openim.agent.ScopeName.type:type_name -> openim.agent.ScopeItemType
+	23,  // 237: openim.agent.ScopeOption.type:type_name -> openim.agent.ScopeItemType
+	249, // 238: openim.agent.DescribeScopeResp.names:type_name -> openim.agent.ScopeName
+	339, // 239: openim.agent.ScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	250, // 240: openim.agent.ScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
+	89,  // 241: openim.agent.AdminGetCompanySettingResp.setting:type_name -> openim.agent.CompanySettingInfo
+	338, // 242: openim.agent.AdminSetCompanySettingReq.enabled:type_name -> openim.protobuf.BoolValue
+	88,  // 243: openim.agent.AdminSetCompanySettingReq.creatorScope:type_name -> openim.agent.CreatorScope
+	87,  // 244: openim.agent.AdminSetCompanySettingReq.limits:type_name -> openim.agent.AgentLimits
+	339, // 245: openim.agent.AdminListCompanySettingsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	89,  // 246: openim.agent.AdminListCompanySettingsResp.settings:type_name -> openim.agent.CompanySettingInfo
+	8,   // 247: openim.agent.AdminListCapabilitiesReq.type:type_name -> openim.agent.CapabilityType
+	339, // 248: openim.agent.AdminListCapabilitiesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	81,  // 249: openim.agent.AdminListCapabilitiesResp.items:type_name -> openim.agent.CapabilityItem
+	21,  // 250: openim.agent.AdminListTemplatesReq.category:type_name -> openim.agent.TemplateCategory
+	339, // 251: openim.agent.AdminListTemplatesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	85,  // 252: openim.agent.AdminListTemplatesResp.templates:type_name -> openim.agent.AgentTemplate
+	85,  // 253: openim.agent.AdminSaveTemplateReq.template:type_name -> openim.agent.AgentTemplate
+	86,  // 254: openim.agent.AdminListTagsResp.tags:type_name -> openim.agent.AgentTag
+	86,  // 255: openim.agent.AdminSaveTagReq.tag:type_name -> openim.agent.AgentTag
+	3,   // 256: openim.agent.AdminListAgentsReq.status:type_name -> openim.agent.AgentStatus
+	339, // 257: openim.agent.AdminListAgentsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	5,   // 258: openim.agent.AdminListAgentsReq.state:type_name -> openim.agent.AgentState
+	59,  // 259: openim.agent.AdminListAgentsResp.agents:type_name -> openim.agent.AgentListItem
+	280, // 260: openim.agent.AdminListAgentsResp.counts:type_name -> openim.agent.AgentStateCounts
+	49,  // 261: openim.agent.AdminGetAgentConfigResp.agent:type_name -> openim.agent.AgentInfo
+	48,  // 262: openim.agent.AdminGetAgentConfigResp.config:type_name -> openim.agent.AgentConfig
+	56,  // 263: openim.agent.AdminGetAgentConfigResp.release:type_name -> openim.agent.ReleaseInfo
+	61,  // 264: openim.agent.AdminGetAgentConfigResp.members:type_name -> openim.agent.AgentMember
+	62,  // 265: openim.agent.AdminGetAgentConfigResp.visibleScope:type_name -> openim.agent.VisibleScopeInfo
+	6,   // 266: openim.agent.AdminSetAgentMemberReq.role:type_name -> openim.agent.MemberRole
+	61,  // 267: openim.agent.AdminSetAgentMemberResp.member:type_name -> openim.agent.AgentMember
+	48,  // 268: openim.agent.AdminUpdateAgentReq.config:type_name -> openim.agent.AgentConfig
+	64,  // 269: openim.agent.AdminUpdateAgentResp.checks:type_name -> openim.agent.CheckResult
+	72,  // 270: openim.agent.AdminUpdateAgentResp.review:type_name -> openim.agent.ReviewInfo
+	56,  // 271: openim.agent.AdminUpdateAgentResp.release:type_name -> openim.agent.ReleaseInfo
+	5,   // 272: openim.agent.AdminEnableAgentResp.state:type_name -> openim.agent.AgentState
+	49,  // 273: openim.agent.AdminRestoreAgentResp.agent:type_name -> openim.agent.AgentInfo
+	24,  // 274: openim.agent.AuditFilter.category:type_name -> openim.agent.AuditCategory
+	25,  // 275: openim.agent.AuditFilter.result:type_name -> openim.agent.AuditResult
+	301, // 276: openim.agent.AdminListAuditsReq.filter:type_name -> openim.agent.AuditFilter
+	339, // 277: openim.agent.AdminListAuditsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	90,  // 278: openim.agent.AdminListAuditsResp.logs:type_name -> openim.agent.AuditLog
+	301, // 279: openim.agent.AdminExportAuditsReq.filter:type_name -> openim.agent.AuditFilter
+	90,  // 280: openim.agent.AdminExportAuditsResp.logs:type_name -> openim.agent.AuditLog
+	26,  // 281: openim.agent.AdminListReviewsReq.statuses:type_name -> openim.agent.ReviewStatus
+	339, // 282: openim.agent.AdminListReviewsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	72,  // 283: openim.agent.AdminReviewItem.review:type_name -> openim.agent.ReviewInfo
+	307, // 284: openim.agent.AdminListReviewsResp.reviews:type_name -> openim.agent.AdminReviewItem
+	152, // 285: openim.agent.AdminGetReviewResp.detail:type_name -> openim.agent.GetReviewResp
+	72,  // 286: openim.agent.AdminDecideReviewResp.review:type_name -> openim.agent.ReviewInfo
+	23,  // 287: openim.agent.AdminScopeOptionsReq.type:type_name -> openim.agent.ScopeItemType
+	339, // 288: openim.agent.AdminScopeOptionsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	250, // 289: openim.agent.AdminScopeOptionsResp.options:type_name -> openim.agent.ScopeOption
+	249, // 290: openim.agent.AdminDescribeScopeResp.names:type_name -> openim.agent.ScopeName
+	339, // 291: openim.agent.AdminListPeopleGroupsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	248, // 292: openim.agent.AdminListPeopleGroupsResp.groups:type_name -> openim.agent.PeopleGroup
+	248, // 293: openim.agent.AdminGetPeopleGroupResp.group:type_name -> openim.agent.PeopleGroup
+	339, // 294: openim.agent.AdminListPeopleGroupMembersReq.pagination:type_name -> openim.sdkws.RequestPagination
+	251, // 295: openim.agent.AdminListPeopleGroupMembersResp.members:type_name -> openim.agent.PeopleGroupMember
+	252, // 296: openim.agent.AdminListUserPeopleGroupsResp.groups:type_name -> openim.agent.UserPeopleGroup
+	248, // 297: openim.agent.AdminSavePeopleGroupReq.group:type_name -> openim.agent.PeopleGroup
+	253, // 298: openim.agent.AdminDeletePeopleGroupResp.refs:type_name -> openim.agent.PeopleGroupRef
+	334, // 299: openim.agent.ListInstanceToolsResp.tools:type_name -> openim.agent.InstanceTool
+	91,  // 300: openim.agent.Agent.getContext:input_type -> openim.agent.GetContextReq
+	93,  // 301: openim.agent.Agent.createAgent:input_type -> openim.agent.CreateAgentReq
+	95,  // 302: openim.agent.Agent.getAgent:input_type -> openim.agent.GetAgentReq
+	97,  // 303: openim.agent.Agent.listMyAgents:input_type -> openim.agent.ListMyAgentsReq
+	99,  // 304: openim.agent.Agent.saveDraft:input_type -> openim.agent.SaveDraftReq
+	101, // 305: openim.agent.Agent.restoreDraft:input_type -> openim.agent.RestoreDraftReq
+	103, // 306: openim.agent.Agent.deleteAgent:input_type -> openim.agent.DeleteAgentReq
+	105, // 307: openim.agent.Agent.restoreAgent:input_type -> openim.agent.RestoreAgentReq
+	107, // 308: openim.agent.Agent.listCapabilities:input_type -> openim.agent.ListCapabilitiesReq
+	109, // 309: openim.agent.Agent.previewRoleImport:input_type -> openim.agent.PreviewRoleImportReq
+	111, // 310: openim.agent.Agent.applyRoleImport:input_type -> openim.agent.ApplyRoleImportReq
+	113, // 311: openim.agent.Agent.listTestRuns:input_type -> openim.agent.ListTestRunsReq
+	115, // 312: openim.agent.Agent.markTestRun:input_type -> openim.agent.MarkTestRunReq
+	119, // 313: openim.agent.Agent.listReleases:input_type -> openim.agent.ListReleasesReq
+	121, // 314: openim.agent.Agent.getSnapshot:input_type -> openim.agent.GetSnapshotReq
+	123, // 315: openim.agent.Agent.submitCheck:input_type -> openim.agent.SubmitCheckReq
+	125, // 316: openim.agent.Agent.listMembers:input_type -> openim.agent.ListMembersReq
+	127, // 317: openim.agent.Agent.setMember:input_type -> openim.agent.SetMemberReq
+	129, // 318: openim.agent.Agent.removeMember:input_type -> openim.agent.RemoveMemberReq
+	131, // 319: openim.agent.Agent.setVisibleScope:input_type -> openim.agent.SetVisibleScopeReq
+	117, // 320: openim.agent.Agent.reportTestRun:input_type -> openim.agent.ReportTestRunReq
+	133, // 321: openim.agent.Agent.listTemplates:input_type -> openim.agent.ListTemplatesReq
+	135, // 322: openim.agent.Agent.getTemplate:input_type -> openim.agent.GetTemplateReq
+	137, // 323: openim.agent.Agent.listTags:input_type -> openim.agent.ListTagsReq
+	139, // 324: openim.agent.Agent.getEligibility:input_type -> openim.agent.GetEligibilityReq
+	141, // 325: openim.agent.Agent.listVersions:input_type -> openim.agent.ListVersionsReq
+	143, // 326: openim.agent.Agent.diffVersion:input_type -> openim.agent.DiffVersionReq
+	145, // 327: openim.agent.Agent.submitReview:input_type -> openim.agent.SubmitReviewReq
+	147, // 328: openim.agent.Agent.withdrawReview:input_type -> openim.agent.WithdrawReviewReq
+	149, // 329: openim.agent.Agent.listReviews:input_type -> openim.agent.ListReviewsReq
+	151, // 330: openim.agent.Agent.getReview:input_type -> openim.agent.GetReviewReq
+	153, // 331: openim.agent.Agent.retryReview:input_type -> openim.agent.RetryReviewReq
+	155, // 332: openim.agent.Agent.listMarket:input_type -> openim.agent.ListMarketReq
+	158, // 333: openim.agent.Agent.listMyInstances:input_type -> openim.agent.ListMyInstancesReq
+	333, // 334: openim.agent.Agent.listInstanceTools:input_type -> openim.agent.ListInstanceToolsReq
+	160, // 335: openim.agent.Agent.getMyClone:input_type -> openim.agent.GetMyCloneReq
+	162, // 336: openim.agent.Agent.getInstanceConfig:input_type -> openim.agent.GetInstanceConfigReq
+	254, // 337: openim.agent.Agent.describeScope:input_type -> openim.agent.DescribeScopeReq
+	256, // 338: openim.agent.Agent.scopeOptions:input_type -> openim.agent.ScopeOptionsReq
+	174, // 339: openim.agent.Agent.getWorks:input_type -> openim.agent.GetWorksReq
+	176, // 340: openim.agent.Agent.listWorks:input_type -> openim.agent.ListWorksReq
+	178, // 341: openim.agent.Agent.getWorkStats:input_type -> openim.agent.GetWorkStatsReq
+	181, // 342: openim.agent.Agent.stopWork:input_type -> openim.agent.StopWorkReq
+	204, // 343: openim.agent.Agent.listWorkEvents:input_type -> openim.agent.ListWorkEventsReq
+	208, // 344: openim.agent.Agent.submitFeedback:input_type -> openim.agent.SubmitFeedbackReq
+	210, // 345: openim.agent.Agent.listFeedback:input_type -> openim.agent.ListFeedbackReq
+	212, // 346: openim.agent.Agent.handoffWork:input_type -> openim.agent.HandoffWorkReq
+	214, // 347: openim.agent.Agent.createSubWork:input_type -> openim.agent.CreateSubWorkReq
+	216, // 348: openim.agent.Agent.claimSubWork:input_type -> openim.agent.ClaimSubWorkReq
+	218, // 349: openim.agent.Agent.reportSubWork:input_type -> openim.agent.ReportSubWorkReq
+	220, // 350: openim.agent.Agent.publishWork:input_type -> openim.agent.PublishWorkReq
+	224, // 351: openim.agent.Agent.getGroupSetting:input_type -> openim.agent.GetGroupSettingReq
+	226, // 352: openim.agent.Agent.setGroupSetting:input_type -> openim.agent.SetGroupSettingReq
+	228, // 353: openim.agent.Agent.listGroupAgents:input_type -> openim.agent.ListGroupAgentsReq
+	232, // 354: openim.agent.Agent.getInstanceSetting:input_type -> openim.agent.GetInstanceSettingReq
+	234, // 355: openim.agent.Agent.setInstanceSetting:input_type -> openim.agent.SetInstanceSettingReq
+	237, // 356: openim.agent.Agent.listMemories:input_type -> openim.agent.ListMemoriesReq
+	239, // 357: openim.agent.Agent.saveMemory:input_type -> openim.agent.SaveMemoryReq
+	241, // 358: openim.agent.Agent.updateMemory:input_type -> openim.agent.UpdateMemoryReq
+	243, // 359: openim.agent.Agent.deleteMemories:input_type -> openim.agent.DeleteMemoriesReq
+	164, // 360: openim.agent.Agent.prepareInstance:input_type -> openim.agent.PrepareInstanceReq
+	166, // 361: openim.agent.Agent.bindInstance:input_type -> openim.agent.BindInstanceReq
+	168, // 362: openim.agent.Agent.removeInstance:input_type -> openim.agent.RemoveInstanceReq
+	170, // 363: openim.agent.Agent.getInstanceEligibility:input_type -> openim.agent.GetInstanceEligibilityReq
+	183, // 364: openim.agent.Agent.createWork:input_type -> openim.agent.CreateWorkReq
+	185, // 365: openim.agent.Agent.startWork:input_type -> openim.agent.StartWorkReq
+	187, // 366: openim.agent.Agent.requeueWorks:input_type -> openim.agent.RequeueWorksReq
+	189, // 367: openim.agent.Agent.markInstanceRead:input_type -> openim.agent.MarkInstanceReadReq
+	191, // 368: openim.agent.Agent.checkWork:input_type -> openim.agent.CheckWorkReq
+	193, // 369: openim.agent.Agent.takeWorkByTask:input_type -> openim.agent.TakeWorkByTaskReq
+	195, // 370: openim.agent.Agent.syncWorkByTask:input_type -> openim.agent.SyncWorkByTaskReq
+	197, // 371: openim.agent.Agent.absorbSupplement:input_type -> openim.agent.AbsorbSupplementReq
+	199, // 372: openim.agent.Agent.endGroupWorks:input_type -> openim.agent.EndGroupWorksReq
+	201, // 373: openim.agent.Agent.instancesJoinedGroup:input_type -> openim.agent.InstancesJoinedGroupReq
+	258, // 374: openim.agent.Agent.adminGetCompanySetting:input_type -> openim.agent.AdminGetCompanySettingReq
+	260, // 375: openim.agent.Agent.adminSetCompanySetting:input_type -> openim.agent.AdminSetCompanySettingReq
+	262, // 376: openim.agent.Agent.adminListCompanySettings:input_type -> openim.agent.AdminListCompanySettingsReq
+	264, // 377: openim.agent.Agent.adminListCapabilities:input_type -> openim.agent.AdminListCapabilitiesReq
+	266, // 378: openim.agent.Agent.adminListTemplates:input_type -> openim.agent.AdminListTemplatesReq
+	268, // 379: openim.agent.Agent.adminSaveTemplate:input_type -> openim.agent.AdminSaveTemplateReq
+	270, // 380: openim.agent.Agent.adminDeleteTemplate:input_type -> openim.agent.AdminDeleteTemplateReq
+	272, // 381: openim.agent.Agent.adminListTags:input_type -> openim.agent.AdminListTagsReq
+	274, // 382: openim.agent.Agent.adminSaveTag:input_type -> openim.agent.AdminSaveTagReq
+	276, // 383: openim.agent.Agent.adminDeleteTag:input_type -> openim.agent.AdminDeleteTagReq
+	278, // 384: openim.agent.Agent.adminListAgents:input_type -> openim.agent.AdminListAgentsReq
+	281, // 385: openim.agent.Agent.adminGetAgentConfig:input_type -> openim.agent.AdminGetAgentConfigReq
+	287, // 386: openim.agent.Agent.adminUpdateAgent:input_type -> openim.agent.AdminUpdateAgentReq
+	283, // 387: openim.agent.Agent.adminSetAgentMember:input_type -> openim.agent.AdminSetAgentMemberReq
+	285, // 388: openim.agent.Agent.adminRemoveAgentMember:input_type -> openim.agent.AdminRemoveAgentMemberReq
+	289, // 389: openim.agent.Agent.adminDisableAgent:input_type -> openim.agent.AdminDisableAgentReq
+	291, // 390: openim.agent.Agent.adminEnableAgent:input_type -> openim.agent.AdminEnableAgentReq
+	293, // 391: openim.agent.Agent.adminDelistAgent:input_type -> openim.agent.AdminDelistAgentReq
+	295, // 392: openim.agent.Agent.adminRelistAgent:input_type -> openim.agent.AdminRelistAgentReq
+	297, // 393: openim.agent.Agent.adminDeleteAgent:input_type -> openim.agent.AdminDeleteAgentReq
+	299, // 394: openim.agent.Agent.adminRestoreAgent:input_type -> openim.agent.AdminRestoreAgentReq
+	302, // 395: openim.agent.Agent.adminListAudits:input_type -> openim.agent.AdminListAuditsReq
+	304, // 396: openim.agent.Agent.adminExportAudits:input_type -> openim.agent.AdminExportAuditsReq
+	306, // 397: openim.agent.Agent.adminListReviews:input_type -> openim.agent.AdminListReviewsReq
+	309, // 398: openim.agent.Agent.adminGetReview:input_type -> openim.agent.AdminGetReviewReq
+	311, // 399: openim.agent.Agent.adminDecideReview:input_type -> openim.agent.AdminDecideReviewReq
+	315, // 400: openim.agent.Agent.adminDescribeScope:input_type -> openim.agent.AdminDescribeScopeReq
+	313, // 401: openim.agent.Agent.adminScopeOptions:input_type -> openim.agent.AdminScopeOptionsReq
+	317, // 402: openim.agent.Agent.adminListPeopleGroups:input_type -> openim.agent.AdminListPeopleGroupsReq
+	319, // 403: openim.agent.Agent.adminGetPeopleGroup:input_type -> openim.agent.AdminGetPeopleGroupReq
+	321, // 404: openim.agent.Agent.adminListPeopleGroupMembers:input_type -> openim.agent.AdminListPeopleGroupMembersReq
+	323, // 405: openim.agent.Agent.adminListUserPeopleGroups:input_type -> openim.agent.AdminListUserPeopleGroupsReq
+	325, // 406: openim.agent.Agent.adminSavePeopleGroup:input_type -> openim.agent.AdminSavePeopleGroupReq
+	327, // 407: openim.agent.Agent.adminDeletePeopleGroup:input_type -> openim.agent.AdminDeletePeopleGroupReq
+	329, // 408: openim.agent.Agent.adminAddPeopleGroupUsers:input_type -> openim.agent.AdminAddPeopleGroupUsersReq
+	331, // 409: openim.agent.Agent.adminRemovePeopleGroupUsers:input_type -> openim.agent.AdminRemovePeopleGroupUsersReq
+	92,  // 410: openim.agent.Agent.getContext:output_type -> openim.agent.GetContextResp
+	94,  // 411: openim.agent.Agent.createAgent:output_type -> openim.agent.CreateAgentResp
+	96,  // 412: openim.agent.Agent.getAgent:output_type -> openim.agent.GetAgentResp
+	98,  // 413: openim.agent.Agent.listMyAgents:output_type -> openim.agent.ListMyAgentsResp
+	100, // 414: openim.agent.Agent.saveDraft:output_type -> openim.agent.SaveDraftResp
+	102, // 415: openim.agent.Agent.restoreDraft:output_type -> openim.agent.RestoreDraftResp
+	104, // 416: openim.agent.Agent.deleteAgent:output_type -> openim.agent.DeleteAgentResp
+	106, // 417: openim.agent.Agent.restoreAgent:output_type -> openim.agent.RestoreAgentResp
+	108, // 418: openim.agent.Agent.listCapabilities:output_type -> openim.agent.ListCapabilitiesResp
+	110, // 419: openim.agent.Agent.previewRoleImport:output_type -> openim.agent.PreviewRoleImportResp
+	112, // 420: openim.agent.Agent.applyRoleImport:output_type -> openim.agent.ApplyRoleImportResp
+	114, // 421: openim.agent.Agent.listTestRuns:output_type -> openim.agent.ListTestRunsResp
+	116, // 422: openim.agent.Agent.markTestRun:output_type -> openim.agent.MarkTestRunResp
+	120, // 423: openim.agent.Agent.listReleases:output_type -> openim.agent.ListReleasesResp
+	122, // 424: openim.agent.Agent.getSnapshot:output_type -> openim.agent.GetSnapshotResp
+	124, // 425: openim.agent.Agent.submitCheck:output_type -> openim.agent.SubmitCheckResp
+	126, // 426: openim.agent.Agent.listMembers:output_type -> openim.agent.ListMembersResp
+	128, // 427: openim.agent.Agent.setMember:output_type -> openim.agent.SetMemberResp
+	130, // 428: openim.agent.Agent.removeMember:output_type -> openim.agent.RemoveMemberResp
+	132, // 429: openim.agent.Agent.setVisibleScope:output_type -> openim.agent.SetVisibleScopeResp
+	118, // 430: openim.agent.Agent.reportTestRun:output_type -> openim.agent.ReportTestRunResp
+	134, // 431: openim.agent.Agent.listTemplates:output_type -> openim.agent.ListTemplatesResp
+	136, // 432: openim.agent.Agent.getTemplate:output_type -> openim.agent.GetTemplateResp
+	138, // 433: openim.agent.Agent.listTags:output_type -> openim.agent.ListTagsResp
+	140, // 434: openim.agent.Agent.getEligibility:output_type -> openim.agent.GetEligibilityResp
+	142, // 435: openim.agent.Agent.listVersions:output_type -> openim.agent.ListVersionsResp
+	144, // 436: openim.agent.Agent.diffVersion:output_type -> openim.agent.DiffVersionResp
+	146, // 437: openim.agent.Agent.submitReview:output_type -> openim.agent.SubmitReviewResp
+	148, // 438: openim.agent.Agent.withdrawReview:output_type -> openim.agent.WithdrawReviewResp
+	150, // 439: openim.agent.Agent.listReviews:output_type -> openim.agent.ListReviewsResp
+	152, // 440: openim.agent.Agent.getReview:output_type -> openim.agent.GetReviewResp
+	154, // 441: openim.agent.Agent.retryReview:output_type -> openim.agent.RetryReviewResp
+	157, // 442: openim.agent.Agent.listMarket:output_type -> openim.agent.ListMarketResp
+	159, // 443: openim.agent.Agent.listMyInstances:output_type -> openim.agent.ListMyInstancesResp
+	335, // 444: openim.agent.Agent.listInstanceTools:output_type -> openim.agent.ListInstanceToolsResp
+	161, // 445: openim.agent.Agent.getMyClone:output_type -> openim.agent.GetMyCloneResp
+	163, // 446: openim.agent.Agent.getInstanceConfig:output_type -> openim.agent.GetInstanceConfigResp
+	255, // 447: openim.agent.Agent.describeScope:output_type -> openim.agent.DescribeScopeResp
+	257, // 448: openim.agent.Agent.scopeOptions:output_type -> openim.agent.ScopeOptionsResp
+	175, // 449: openim.agent.Agent.getWorks:output_type -> openim.agent.GetWorksResp
+	177, // 450: openim.agent.Agent.listWorks:output_type -> openim.agent.ListWorksResp
+	179, // 451: openim.agent.Agent.getWorkStats:output_type -> openim.agent.GetWorkStatsResp
+	182, // 452: openim.agent.Agent.stopWork:output_type -> openim.agent.StopWorkResp
+	205, // 453: openim.agent.Agent.listWorkEvents:output_type -> openim.agent.ListWorkEventsResp
+	209, // 454: openim.agent.Agent.submitFeedback:output_type -> openim.agent.SubmitFeedbackResp
+	211, // 455: openim.agent.Agent.listFeedback:output_type -> openim.agent.ListFeedbackResp
+	213, // 456: openim.agent.Agent.handoffWork:output_type -> openim.agent.HandoffWorkResp
+	215, // 457: openim.agent.Agent.createSubWork:output_type -> openim.agent.CreateSubWorkResp
+	217, // 458: openim.agent.Agent.claimSubWork:output_type -> openim.agent.ClaimSubWorkResp
+	219, // 459: openim.agent.Agent.reportSubWork:output_type -> openim.agent.ReportSubWorkResp
+	221, // 460: openim.agent.Agent.publishWork:output_type -> openim.agent.PublishWorkResp
+	225, // 461: openim.agent.Agent.getGroupSetting:output_type -> openim.agent.GetGroupSettingResp
+	227, // 462: openim.agent.Agent.setGroupSetting:output_type -> openim.agent.SetGroupSettingResp
+	230, // 463: openim.agent.Agent.listGroupAgents:output_type -> openim.agent.ListGroupAgentsResp
+	233, // 464: openim.agent.Agent.getInstanceSetting:output_type -> openim.agent.GetInstanceSettingResp
+	235, // 465: openim.agent.Agent.setInstanceSetting:output_type -> openim.agent.SetInstanceSettingResp
+	238, // 466: openim.agent.Agent.listMemories:output_type -> openim.agent.ListMemoriesResp
+	240, // 467: openim.agent.Agent.saveMemory:output_type -> openim.agent.SaveMemoryResp
+	242, // 468: openim.agent.Agent.updateMemory:output_type -> openim.agent.UpdateMemoryResp
+	244, // 469: openim.agent.Agent.deleteMemories:output_type -> openim.agent.DeleteMemoriesResp
+	165, // 470: openim.agent.Agent.prepareInstance:output_type -> openim.agent.PrepareInstanceResp
+	167, // 471: openim.agent.Agent.bindInstance:output_type -> openim.agent.BindInstanceResp
+	169, // 472: openim.agent.Agent.removeInstance:output_type -> openim.agent.RemoveInstanceResp
+	171, // 473: openim.agent.Agent.getInstanceEligibility:output_type -> openim.agent.GetInstanceEligibilityResp
+	184, // 474: openim.agent.Agent.createWork:output_type -> openim.agent.CreateWorkResp
+	186, // 475: openim.agent.Agent.startWork:output_type -> openim.agent.StartWorkResp
+	188, // 476: openim.agent.Agent.requeueWorks:output_type -> openim.agent.RequeueWorksResp
+	190, // 477: openim.agent.Agent.markInstanceRead:output_type -> openim.agent.MarkInstanceReadResp
+	192, // 478: openim.agent.Agent.checkWork:output_type -> openim.agent.CheckWorkResp
+	194, // 479: openim.agent.Agent.takeWorkByTask:output_type -> openim.agent.TakeWorkByTaskResp
+	196, // 480: openim.agent.Agent.syncWorkByTask:output_type -> openim.agent.SyncWorkByTaskResp
+	198, // 481: openim.agent.Agent.absorbSupplement:output_type -> openim.agent.AbsorbSupplementResp
+	200, // 482: openim.agent.Agent.endGroupWorks:output_type -> openim.agent.EndGroupWorksResp
+	202, // 483: openim.agent.Agent.instancesJoinedGroup:output_type -> openim.agent.InstancesJoinedGroupResp
+	259, // 484: openim.agent.Agent.adminGetCompanySetting:output_type -> openim.agent.AdminGetCompanySettingResp
+	261, // 485: openim.agent.Agent.adminSetCompanySetting:output_type -> openim.agent.AdminSetCompanySettingResp
+	263, // 486: openim.agent.Agent.adminListCompanySettings:output_type -> openim.agent.AdminListCompanySettingsResp
+	265, // 487: openim.agent.Agent.adminListCapabilities:output_type -> openim.agent.AdminListCapabilitiesResp
+	267, // 488: openim.agent.Agent.adminListTemplates:output_type -> openim.agent.AdminListTemplatesResp
+	269, // 489: openim.agent.Agent.adminSaveTemplate:output_type -> openim.agent.AdminSaveTemplateResp
+	271, // 490: openim.agent.Agent.adminDeleteTemplate:output_type -> openim.agent.AdminDeleteTemplateResp
+	273, // 491: openim.agent.Agent.adminListTags:output_type -> openim.agent.AdminListTagsResp
+	275, // 492: openim.agent.Agent.adminSaveTag:output_type -> openim.agent.AdminSaveTagResp
+	277, // 493: openim.agent.Agent.adminDeleteTag:output_type -> openim.agent.AdminDeleteTagResp
+	279, // 494: openim.agent.Agent.adminListAgents:output_type -> openim.agent.AdminListAgentsResp
+	282, // 495: openim.agent.Agent.adminGetAgentConfig:output_type -> openim.agent.AdminGetAgentConfigResp
+	288, // 496: openim.agent.Agent.adminUpdateAgent:output_type -> openim.agent.AdminUpdateAgentResp
+	284, // 497: openim.agent.Agent.adminSetAgentMember:output_type -> openim.agent.AdminSetAgentMemberResp
+	286, // 498: openim.agent.Agent.adminRemoveAgentMember:output_type -> openim.agent.AdminRemoveAgentMemberResp
+	290, // 499: openim.agent.Agent.adminDisableAgent:output_type -> openim.agent.AdminDisableAgentResp
+	292, // 500: openim.agent.Agent.adminEnableAgent:output_type -> openim.agent.AdminEnableAgentResp
+	294, // 501: openim.agent.Agent.adminDelistAgent:output_type -> openim.agent.AdminDelistAgentResp
+	296, // 502: openim.agent.Agent.adminRelistAgent:output_type -> openim.agent.AdminRelistAgentResp
+	298, // 503: openim.agent.Agent.adminDeleteAgent:output_type -> openim.agent.AdminDeleteAgentResp
+	300, // 504: openim.agent.Agent.adminRestoreAgent:output_type -> openim.agent.AdminRestoreAgentResp
+	303, // 505: openim.agent.Agent.adminListAudits:output_type -> openim.agent.AdminListAuditsResp
+	305, // 506: openim.agent.Agent.adminExportAudits:output_type -> openim.agent.AdminExportAuditsResp
+	308, // 507: openim.agent.Agent.adminListReviews:output_type -> openim.agent.AdminListReviewsResp
+	310, // 508: openim.agent.Agent.adminGetReview:output_type -> openim.agent.AdminGetReviewResp
+	312, // 509: openim.agent.Agent.adminDecideReview:output_type -> openim.agent.AdminDecideReviewResp
+	316, // 510: openim.agent.Agent.adminDescribeScope:output_type -> openim.agent.AdminDescribeScopeResp
+	314, // 511: openim.agent.Agent.adminScopeOptions:output_type -> openim.agent.AdminScopeOptionsResp
+	318, // 512: openim.agent.Agent.adminListPeopleGroups:output_type -> openim.agent.AdminListPeopleGroupsResp
+	320, // 513: openim.agent.Agent.adminGetPeopleGroup:output_type -> openim.agent.AdminGetPeopleGroupResp
+	322, // 514: openim.agent.Agent.adminListPeopleGroupMembers:output_type -> openim.agent.AdminListPeopleGroupMembersResp
+	324, // 515: openim.agent.Agent.adminListUserPeopleGroups:output_type -> openim.agent.AdminListUserPeopleGroupsResp
+	326, // 516: openim.agent.Agent.adminSavePeopleGroup:output_type -> openim.agent.AdminSavePeopleGroupResp
+	328, // 517: openim.agent.Agent.adminDeletePeopleGroup:output_type -> openim.agent.AdminDeletePeopleGroupResp
+	330, // 518: openim.agent.Agent.adminAddPeopleGroupUsers:output_type -> openim.agent.AdminAddPeopleGroupUsersResp
+	332, // 519: openim.agent.Agent.adminRemovePeopleGroupUsers:output_type -> openim.agent.AdminRemovePeopleGroupUsersResp
+	410, // [410:520] is the sub-list for method output_type
+	300, // [300:410] is the sub-list for method input_type
+	300, // [300:300] is the sub-list for extension type_name
+	300, // [300:300] is the sub-list for extension extendee
+	0,   // [0:300] is the sub-list for field type_name
 }
 
 func init() { file_agent_agent_proto_init() }
@@ -24836,8 +25190,8 @@ func file_agent_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_agent_proto_rawDesc), len(file_agent_agent_proto_rawDesc)),
-			NumEnums:      36,
-			NumMessages:   298,
+			NumEnums:      37,
+			NumMessages:   301,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
