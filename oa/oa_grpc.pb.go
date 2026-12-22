@@ -51,6 +51,7 @@ const (
 	Oa_SearchDepartment_FullMethodName                      = "/openim.oa.oa/SearchDepartment"
 	Oa_GetMembersByCompanyAndDepartment_FullMethodName      = "/openim.oa.oa/GetMembersByCompanyAndDepartment"
 	Oa_GetAdminMembersByCompanyAndDepartment_FullMethodName = "/openim.oa.oa/GetAdminMembersByCompanyAndDepartment"
+	Oa_SearchOrganization_FullMethodName                    = "/openim.oa.oa/SearchOrganization"
 	Oa_CreateJobTitle_FullMethodName                        = "/openim.oa.oa/CreateJobTitle"
 	Oa_UpdateJobTitle_FullMethodName                        = "/openim.oa.oa/UpdateJobTitle"
 	Oa_DeleteJobTitle_FullMethodName                        = "/openim.oa.oa/DeleteJobTitle"
@@ -117,6 +118,8 @@ type OaClient interface {
 	GetMembersByCompanyAndDepartment(ctx context.Context, in *GetMembersByCompanyAndDepartmentReq, opts ...grpc.CallOption) (*GetMembersByCompanyAndDepartmentResp, error)
 	// 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
 	GetAdminMembersByCompanyAndDepartment(ctx context.Context, in *GetAdminMembersByCompanyAndDepartmentReq, opts ...grpc.CallOption) (*GetAdminMembersByCompanyAndDepartmentResp, error)
+	// 企业通讯录搜索（前台用）：在当前用户所在企业里按关键词搜人员和部门，服务端匹配、排序、分页
+	SearchOrganization(ctx context.Context, in *SearchOrganizationReq, opts ...grpc.CallOption) (*SearchOrganizationResp, error)
 	// ========== 职位相关接口 ==========
 	// 创建职位
 	CreateJobTitle(ctx context.Context, in *CreateJobTitleReq, opts ...grpc.CallOption) (*CreateJobTitleResp, error)
@@ -344,6 +347,16 @@ func (c *oaClient) GetAdminMembersByCompanyAndDepartment(ctx context.Context, in
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetAdminMembersByCompanyAndDepartmentResp)
 	err := c.cc.Invoke(ctx, Oa_GetAdminMembersByCompanyAndDepartment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *oaClient) SearchOrganization(ctx context.Context, in *SearchOrganizationReq, opts ...grpc.CallOption) (*SearchOrganizationResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchOrganizationResp)
+	err := c.cc.Invoke(ctx, Oa_SearchOrganization_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -594,6 +607,8 @@ type OaServer interface {
 	GetMembersByCompanyAndDepartment(context.Context, *GetMembersByCompanyAndDepartmentReq) (*GetMembersByCompanyAndDepartmentResp, error)
 	// 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
 	GetAdminMembersByCompanyAndDepartment(context.Context, *GetAdminMembersByCompanyAndDepartmentReq) (*GetAdminMembersByCompanyAndDepartmentResp, error)
+	// 企业通讯录搜索（前台用）：在当前用户所在企业里按关键词搜人员和部门，服务端匹配、排序、分页
+	SearchOrganization(context.Context, *SearchOrganizationReq) (*SearchOrganizationResp, error)
 	// ========== 职位相关接口 ==========
 	// 创建职位
 	CreateJobTitle(context.Context, *CreateJobTitleReq) (*CreateJobTitleResp, error)
@@ -700,6 +715,9 @@ func (UnimplementedOaServer) GetMembersByCompanyAndDepartment(context.Context, *
 }
 func (UnimplementedOaServer) GetAdminMembersByCompanyAndDepartment(context.Context, *GetAdminMembersByCompanyAndDepartmentReq) (*GetAdminMembersByCompanyAndDepartmentResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAdminMembersByCompanyAndDepartment not implemented")
+}
+func (UnimplementedOaServer) SearchOrganization(context.Context, *SearchOrganizationReq) (*SearchOrganizationResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchOrganization not implemented")
 }
 func (UnimplementedOaServer) CreateJobTitle(context.Context, *CreateJobTitleReq) (*CreateJobTitleResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateJobTitle not implemented")
@@ -1102,6 +1120,24 @@ func _Oa_GetAdminMembersByCompanyAndDepartment_Handler(srv interface{}, ctx cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OaServer).GetAdminMembersByCompanyAndDepartment(ctx, req.(*GetAdminMembersByCompanyAndDepartmentReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Oa_SearchOrganization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchOrganizationReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OaServer).SearchOrganization(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Oa_SearchOrganization_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OaServer).SearchOrganization(ctx, req.(*SearchOrganizationReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1544,6 +1580,10 @@ var Oa_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAdminMembersByCompanyAndDepartment",
 			Handler:    _Oa_GetAdminMembersByCompanyAndDepartment_Handler,
+		},
+		{
+			MethodName: "SearchOrganization",
+			Handler:    _Oa_SearchOrganization_Handler,
 		},
 		{
 			MethodName: "CreateJobTitle",

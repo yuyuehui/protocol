@@ -687,6 +687,8 @@ service oa {
   rpc GetMembersByCompanyAndDepartment(GetMembersByCompanyAndDepartmentReq) returns (GetMembersByCompanyAndDepartmentResp);
   // 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
   rpc GetAdminMembersByCompanyAndDepartment(GetAdminMembersByCompanyAndDepartmentReq) returns (GetAdminMembersByCompanyAndDepartmentResp);
+  // 企业通讯录搜索（前台用）：在当前用户所在企业里按关键词搜人员和部门，服务端匹配、排序、分页
+  rpc SearchOrganization(SearchOrganizationReq) returns (SearchOrganizationResp);
 
   // ========== 职位相关接口 ==========
   // 创建职位
@@ -735,3 +737,26 @@ service oa {
   rpc SyncOAUserToChat(SyncOADataToChatReq) returns (SyncOADataToChatResp);
 }
 
+// ==================== 企业通讯录搜索 ====================
+
+// SearchOrganizationReq 企业通讯录搜索请求。范围固定为当前登录用户所在企业。
+// 人员匹配昵称、拼音全拼、拼音首字母、工号、手机号、邮箱、用户ID；部门匹配全称、简称、编码。
+// 不返回离职人员和已撤销部门。
+message SearchOrganizationReq {
+  string keyword = 1;                             // 关键词；空格、逗号、顿号分隔多个，匹配任意一个即可；最多 10 个，每个最多 50 字符
+  openim.sdkws.RequestPagination pagination = 2;  // 分页；默认第 1 页 20 条，每页最多 100 条
+}
+
+// SearchOrganizationResp 企业通讯录搜索响应
+message SearchOrganizationResp {
+  uint32 total = 1;                          // 匹配总数（人员、部门各最多 500 个候选）
+  repeated SearchOrganizationItem items = 2; // 本页结果，按相关度排序
+}
+
+// SearchOrganizationItem 搜索结果项
+message SearchOrganizationItem {
+  int32 type = 1;                  // 类型：1=人员，2=部门（与 DepartmentTreeItem 一致）
+  MemberInfo member = 2;           // 人员信息（type=1 时有效）
+  DepartmentItem department = 3;   // 部门信息（type=2 时有效）
+  repeated string path = 4;        // 所在路径：企业名、一级部门……直到上级部门，不含自身
+}

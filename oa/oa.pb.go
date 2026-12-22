@@ -5183,6 +5183,183 @@ func (x *SyncOADataToChatResp) GetErrorDetails() []string {
 	return nil
 }
 
+// SearchOrganizationReq 企业通讯录搜索请求。范围固定为当前登录用户所在企业。
+// 人员匹配昵称、拼音全拼、拼音首字母、工号、手机号、邮箱、用户ID；部门匹配全称、简称、编码。
+// 不返回离职人员和已撤销部门。
+type SearchOrganizationReq struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Keyword       string                   `protobuf:"bytes,1,opt,name=keyword,proto3" json:"keyword"`       // 关键词；空格、逗号、顿号分隔多个，匹配任意一个即可；最多 10 个，每个最多 50 字符
+	Pagination    *sdkws.RequestPagination `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination"` // 分页；默认第 1 页 20 条，每页最多 100 条
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchOrganizationReq) Reset() {
+	*x = SearchOrganizationReq{}
+	mi := &file_oa_oa_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchOrganizationReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchOrganizationReq) ProtoMessage() {}
+
+func (x *SearchOrganizationReq) ProtoReflect() protoreflect.Message {
+	mi := &file_oa_oa_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchOrganizationReq.ProtoReflect.Descriptor instead.
+func (*SearchOrganizationReq) Descriptor() ([]byte, []int) {
+	return file_oa_oa_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *SearchOrganizationReq) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *SearchOrganizationReq) GetPagination() *sdkws.RequestPagination {
+	if x != nil {
+		return x.Pagination
+	}
+	return nil
+}
+
+// SearchOrganizationResp 企业通讯录搜索响应
+type SearchOrganizationResp struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Total         uint32                    `protobuf:"varint,1,opt,name=total,proto3" json:"total"` // 匹配总数（人员、部门各最多 500 个候选）
+	Items         []*SearchOrganizationItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items"`  // 本页结果，按相关度排序
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchOrganizationResp) Reset() {
+	*x = SearchOrganizationResp{}
+	mi := &file_oa_oa_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchOrganizationResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchOrganizationResp) ProtoMessage() {}
+
+func (x *SearchOrganizationResp) ProtoReflect() protoreflect.Message {
+	mi := &file_oa_oa_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchOrganizationResp.ProtoReflect.Descriptor instead.
+func (*SearchOrganizationResp) Descriptor() ([]byte, []int) {
+	return file_oa_oa_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *SearchOrganizationResp) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *SearchOrganizationResp) GetItems() []*SearchOrganizationItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// SearchOrganizationItem 搜索结果项
+type SearchOrganizationItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          int32                  `protobuf:"varint,1,opt,name=type,proto3" json:"type"`            // 类型：1=人员，2=部门（与 DepartmentTreeItem 一致）
+	Member        *MemberInfo            `protobuf:"bytes,2,opt,name=member,proto3" json:"member"`         // 人员信息（type=1 时有效）
+	Department    *DepartmentItem        `protobuf:"bytes,3,opt,name=department,proto3" json:"department"` // 部门信息（type=2 时有效）
+	Path          []string               `protobuf:"bytes,4,rep,name=path,proto3" json:"path"`             // 所在路径：企业名、一级部门……直到上级部门，不含自身
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchOrganizationItem) Reset() {
+	*x = SearchOrganizationItem{}
+	mi := &file_oa_oa_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchOrganizationItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchOrganizationItem) ProtoMessage() {}
+
+func (x *SearchOrganizationItem) ProtoReflect() protoreflect.Message {
+	mi := &file_oa_oa_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchOrganizationItem.ProtoReflect.Descriptor instead.
+func (*SearchOrganizationItem) Descriptor() ([]byte, []int) {
+	return file_oa_oa_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *SearchOrganizationItem) GetType() int32 {
+	if x != nil {
+		return x.Type
+	}
+	return 0
+}
+
+func (x *SearchOrganizationItem) GetMember() *MemberInfo {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
+func (x *SearchOrganizationItem) GetDepartment() *DepartmentItem {
+	if x != nil {
+		return x.Department
+	}
+	return nil
+}
+
+func (x *SearchOrganizationItem) GetPath() []string {
+	if x != nil {
+		return x.Path
+	}
+	return nil
+}
+
 var File_oa_oa_proto protoreflect.FileDescriptor
 
 const file_oa_oa_proto_rawDesc = "" +
@@ -5649,7 +5826,22 @@ const file_oa_oa_proto_rawDesc = "" +
 	"\x06errors\x18\x05 \x01(\rR\x06errors\x12\"\n" +
 	"\fmongoDBCount\x18\x06 \x01(\x05R\fmongoDBCount\x12\x18\n" +
 	"\amessage\x18\a \x01(\tR\amessage\x12\"\n" +
-	"\ferrorDetails\x18\b \x03(\tR\ferrorDetails2\xe6\x18\n" +
+	"\ferrorDetails\x18\b \x03(\tR\ferrorDetails\"r\n" +
+	"\x15SearchOrganizationReq\x12\x18\n" +
+	"\akeyword\x18\x01 \x01(\tR\akeyword\x12?\n" +
+	"\n" +
+	"pagination\x18\x02 \x01(\v2\x1f.openim.sdkws.RequestPaginationR\n" +
+	"pagination\"g\n" +
+	"\x16SearchOrganizationResp\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\rR\x05total\x127\n" +
+	"\x05items\x18\x02 \x03(\v2!.openim.oa.SearchOrganizationItemR\x05items\"\xaa\x01\n" +
+	"\x16SearchOrganizationItem\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\x05R\x04type\x12-\n" +
+	"\x06member\x18\x02 \x01(\v2\x15.openim.oa.MemberInfoR\x06member\x129\n" +
+	"\n" +
+	"department\x18\x03 \x01(\v2\x19.openim.oa.DepartmentItemR\n" +
+	"department\x12\x12\n" +
+	"\x04path\x18\x04 \x03(\tR\x04path2\xc1\x19\n" +
 	"\x02oa\x12J\n" +
 	"\rCreateCompany\x12\x1b.openim.oa.CreateCompanyReq\x1a\x1c.openim.oa.CreateCompanyResp\x12J\n" +
 	"\rUpdateCompany\x12\x1b.openim.oa.UpdateCompanyReq\x1a\x1c.openim.oa.UpdateCompanyResp\x12J\n" +
@@ -5669,7 +5861,8 @@ const file_oa_oa_proto_rawDesc = "" +
 	"\x0eGetDepartments\x12\x1c.openim.oa.GetDepartmentsReq\x1a\x1d.openim.oa.GetDepartmentsResp\x12S\n" +
 	"\x10SearchDepartment\x12\x1e.openim.oa.SearchDepartmentReq\x1a\x1f.openim.oa.SearchDepartmentResp\x12\x83\x01\n" +
 	" GetMembersByCompanyAndDepartment\x12..openim.oa.GetMembersByCompanyAndDepartmentReq\x1a/.openim.oa.GetMembersByCompanyAndDepartmentResp\x12\x92\x01\n" +
-	"%GetAdminMembersByCompanyAndDepartment\x123.openim.oa.GetAdminMembersByCompanyAndDepartmentReq\x1a4.openim.oa.GetAdminMembersByCompanyAndDepartmentResp\x12M\n" +
+	"%GetAdminMembersByCompanyAndDepartment\x123.openim.oa.GetAdminMembersByCompanyAndDepartmentReq\x1a4.openim.oa.GetAdminMembersByCompanyAndDepartmentResp\x12Y\n" +
+	"\x12SearchOrganization\x12 .openim.oa.SearchOrganizationReq\x1a!.openim.oa.SearchOrganizationResp\x12M\n" +
 	"\x0eCreateJobTitle\x12\x1c.openim.oa.CreateJobTitleReq\x1a\x1d.openim.oa.CreateJobTitleResp\x12M\n" +
 	"\x0eUpdateJobTitle\x12\x1c.openim.oa.UpdateJobTitleReq\x1a\x1d.openim.oa.UpdateJobTitleResp\x12M\n" +
 	"\x0eDeleteJobTitle\x12\x1c.openim.oa.DeleteJobTitleReq\x1a\x1d.openim.oa.DeleteJobTitleResp\x12D\n" +
@@ -5703,7 +5896,7 @@ func file_oa_oa_proto_rawDescGZIP() []byte {
 	return file_oa_oa_proto_rawDescData
 }
 
-var file_oa_oa_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
+var file_oa_oa_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
 var file_oa_oa_proto_goTypes = []any{
 	(*CompanyInfo)(nil),                               // 0: openim.oa.CompanyInfo
 	(*CreateCompanyReq)(nil),                          // 1: openim.oa.CreateCompanyReq
@@ -5779,29 +5972,32 @@ var file_oa_oa_proto_goTypes = []any{
 	(*SearchJobResp)(nil),                             // 71: openim.oa.SearchJobResp
 	(*SyncOADataToChatReq)(nil),                       // 72: openim.oa.SyncOADataToChatReq
 	(*SyncOADataToChatResp)(nil),                      // 73: openim.oa.SyncOADataToChatResp
-	(*wrapperspb.StringValue)(nil),                    // 74: openim.protobuf.StringValue
-	(*wrapperspb.Int32Value)(nil),                     // 75: openim.protobuf.Int32Value
-	(*wrapperspb.BoolValue)(nil),                      // 76: openim.protobuf.BoolValue
-	(*sdkws.RequestPagination)(nil),                   // 77: openim.sdkws.RequestPagination
-	(*wrapperspb.Int64Value)(nil),                     // 78: openim.protobuf.Int64Value
+	(*SearchOrganizationReq)(nil),                     // 74: openim.oa.SearchOrganizationReq
+	(*SearchOrganizationResp)(nil),                    // 75: openim.oa.SearchOrganizationResp
+	(*SearchOrganizationItem)(nil),                    // 76: openim.oa.SearchOrganizationItem
+	(*wrapperspb.StringValue)(nil),                    // 77: openim.protobuf.StringValue
+	(*wrapperspb.Int32Value)(nil),                     // 78: openim.protobuf.Int32Value
+	(*wrapperspb.BoolValue)(nil),                      // 79: openim.protobuf.BoolValue
+	(*sdkws.RequestPagination)(nil),                   // 80: openim.sdkws.RequestPagination
+	(*wrapperspb.Int64Value)(nil),                     // 81: openim.protobuf.Int64Value
 }
 var file_oa_oa_proto_depIdxs = []int32{
-	74,  // 0: openim.oa.UpdateCompanyReq.companyCode:type_name -> openim.protobuf.StringValue
-	74,  // 1: openim.oa.UpdateCompanyReq.companyName:type_name -> openim.protobuf.StringValue
-	74,  // 2: openim.oa.UpdateCompanyReq.companyShortName:type_name -> openim.protobuf.StringValue
-	75,  // 3: openim.oa.UpdateCompanyReq.parentCompanyID:type_name -> openim.protobuf.Int32Value
-	74,  // 4: openim.oa.UpdateCompanyReq.website:type_name -> openim.protobuf.StringValue
-	76,  // 5: openim.oa.UpdateCompanyReq.isMainCompany:type_name -> openim.protobuf.BoolValue
-	76,  // 6: openim.oa.UpdateCompanyReq.isEffect:type_name -> openim.protobuf.BoolValue
-	76,  // 7: openim.oa.UpdateCompanyReq.isDrawBack:type_name -> openim.protobuf.BoolValue
-	75,  // 8: openim.oa.UpdateCompanyReq.showOrder:type_name -> openim.protobuf.Int32Value
-	76,  // 9: openim.oa.UpdateCompanyReq.canceled:type_name -> openim.protobuf.BoolValue
+	77,  // 0: openim.oa.UpdateCompanyReq.companyCode:type_name -> openim.protobuf.StringValue
+	77,  // 1: openim.oa.UpdateCompanyReq.companyName:type_name -> openim.protobuf.StringValue
+	77,  // 2: openim.oa.UpdateCompanyReq.companyShortName:type_name -> openim.protobuf.StringValue
+	78,  // 3: openim.oa.UpdateCompanyReq.parentCompanyID:type_name -> openim.protobuf.Int32Value
+	77,  // 4: openim.oa.UpdateCompanyReq.website:type_name -> openim.protobuf.StringValue
+	79,  // 5: openim.oa.UpdateCompanyReq.isMainCompany:type_name -> openim.protobuf.BoolValue
+	79,  // 6: openim.oa.UpdateCompanyReq.isEffect:type_name -> openim.protobuf.BoolValue
+	79,  // 7: openim.oa.UpdateCompanyReq.isDrawBack:type_name -> openim.protobuf.BoolValue
+	78,  // 8: openim.oa.UpdateCompanyReq.showOrder:type_name -> openim.protobuf.Int32Value
+	79,  // 9: openim.oa.UpdateCompanyReq.canceled:type_name -> openim.protobuf.BoolValue
 	0,   // 10: openim.oa.GetCompanyResp.company:type_name -> openim.oa.CompanyInfo
-	77,  // 11: openim.oa.GetCompaniesReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 11: openim.oa.GetCompaniesReq.pagination:type_name -> openim.sdkws.RequestPagination
 	0,   // 12: openim.oa.GetCompaniesResp.companies:type_name -> openim.oa.CompanyInfo
-	77,  // 13: openim.oa.SearchCompanyReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 13: openim.oa.SearchCompanyReq.pagination:type_name -> openim.sdkws.RequestPagination
 	0,   // 14: openim.oa.SearchCompanyResp.companies:type_name -> openim.oa.CompanyInfo
-	77,  // 15: openim.oa.SearchCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 15: openim.oa.SearchCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
 	15,  // 16: openim.oa.SearchCompanyAndDepartmentResp.nodes:type_name -> openim.oa.OrganizationTreeNode
 	0,   // 17: openim.oa.OrganizationTreeNode.company:type_name -> openim.oa.CompanyInfo
 	23,  // 18: openim.oa.OrganizationTreeNode.department:type_name -> openim.oa.DepartmentItem
@@ -5815,136 +6011,142 @@ var file_oa_oa_proto_depIdxs = []int32{
 	24,  // 26: openim.oa.DepartmentInfo.subDepartments:type_name -> openim.oa.DepartmentInfo
 	26,  // 27: openim.oa.DepartmentInfo.members:type_name -> openim.oa.MemberInfo
 	25,  // 28: openim.oa.MemberInfo.onlineStatus:type_name -> openim.oa.PlatformDetail
-	74,  // 29: openim.oa.UpdateDepartmentReq.departmentCode:type_name -> openim.protobuf.StringValue
-	74,  // 30: openim.oa.UpdateDepartmentReq.departmentName:type_name -> openim.protobuf.StringValue
-	74,  // 31: openim.oa.UpdateDepartmentReq.departmentShortName:type_name -> openim.protobuf.StringValue
-	75,  // 32: openim.oa.UpdateDepartmentReq.companyID:type_name -> openim.protobuf.Int32Value
-	75,  // 33: openim.oa.UpdateDepartmentReq.parentDepartmentID:type_name -> openim.protobuf.Int32Value
-	74,  // 34: openim.oa.UpdateDepartmentReq.managerID:type_name -> openim.protobuf.StringValue
-	74,  // 35: openim.oa.UpdateDepartmentReq.directorID:type_name -> openim.protobuf.StringValue
-	74,  // 36: openim.oa.UpdateDepartmentReq.assistantID:type_name -> openim.protobuf.StringValue
-	74,  // 37: openim.oa.UpdateDepartmentReq.leadersID:type_name -> openim.protobuf.StringValue
-	74,  // 38: openim.oa.UpdateDepartmentReq.seniorDirectorID:type_name -> openim.protobuf.StringValue
-	74,  // 39: openim.oa.UpdateDepartmentReq.hrmLeadersID:type_name -> openim.protobuf.StringValue
-	75,  // 40: openim.oa.UpdateDepartmentReq.wxDeptID:type_name -> openim.protobuf.Int32Value
-	76,  // 41: openim.oa.UpdateDepartmentReq.isDept:type_name -> openim.protobuf.BoolValue
-	75,  // 42: openim.oa.UpdateDepartmentReq.showOrder:type_name -> openim.protobuf.Int32Value
-	76,  // 43: openim.oa.UpdateDepartmentReq.canceled:type_name -> openim.protobuf.BoolValue
-	78,  // 44: openim.oa.UpdateDepartmentReq.canceledDate:type_name -> openim.protobuf.Int64Value
+	77,  // 29: openim.oa.UpdateDepartmentReq.departmentCode:type_name -> openim.protobuf.StringValue
+	77,  // 30: openim.oa.UpdateDepartmentReq.departmentName:type_name -> openim.protobuf.StringValue
+	77,  // 31: openim.oa.UpdateDepartmentReq.departmentShortName:type_name -> openim.protobuf.StringValue
+	78,  // 32: openim.oa.UpdateDepartmentReq.companyID:type_name -> openim.protobuf.Int32Value
+	78,  // 33: openim.oa.UpdateDepartmentReq.parentDepartmentID:type_name -> openim.protobuf.Int32Value
+	77,  // 34: openim.oa.UpdateDepartmentReq.managerID:type_name -> openim.protobuf.StringValue
+	77,  // 35: openim.oa.UpdateDepartmentReq.directorID:type_name -> openim.protobuf.StringValue
+	77,  // 36: openim.oa.UpdateDepartmentReq.assistantID:type_name -> openim.protobuf.StringValue
+	77,  // 37: openim.oa.UpdateDepartmentReq.leadersID:type_name -> openim.protobuf.StringValue
+	77,  // 38: openim.oa.UpdateDepartmentReq.seniorDirectorID:type_name -> openim.protobuf.StringValue
+	77,  // 39: openim.oa.UpdateDepartmentReq.hrmLeadersID:type_name -> openim.protobuf.StringValue
+	78,  // 40: openim.oa.UpdateDepartmentReq.wxDeptID:type_name -> openim.protobuf.Int32Value
+	79,  // 41: openim.oa.UpdateDepartmentReq.isDept:type_name -> openim.protobuf.BoolValue
+	78,  // 42: openim.oa.UpdateDepartmentReq.showOrder:type_name -> openim.protobuf.Int32Value
+	79,  // 43: openim.oa.UpdateDepartmentReq.canceled:type_name -> openim.protobuf.BoolValue
+	81,  // 44: openim.oa.UpdateDepartmentReq.canceledDate:type_name -> openim.protobuf.Int64Value
 	24,  // 45: openim.oa.GetDepartmentResp.department:type_name -> openim.oa.DepartmentInfo
-	77,  // 46: openim.oa.GetDepartmentsReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 46: openim.oa.GetDepartmentsReq.pagination:type_name -> openim.sdkws.RequestPagination
 	24,  // 47: openim.oa.GetDepartmentsResp.departments:type_name -> openim.oa.DepartmentInfo
-	77,  // 48: openim.oa.SearchDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 48: openim.oa.SearchDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
 	24,  // 49: openim.oa.SearchDepartmentResp.departments:type_name -> openim.oa.DepartmentInfo
-	77,  // 50: openim.oa.GetMembersByCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 50: openim.oa.GetMembersByCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
 	25,  // 51: openim.oa.AdminMemberInfo.onlineStatus:type_name -> openim.oa.PlatformDetail
 	26,  // 52: openim.oa.GetMembersByCompanyAndDepartmentResp.members:type_name -> openim.oa.MemberInfo
-	77,  // 53: openim.oa.GetAdminMembersByCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 53: openim.oa.GetAdminMembersByCompanyAndDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
 	40,  // 54: openim.oa.GetAdminMembersByCompanyAndDepartmentResp.members:type_name -> openim.oa.AdminMemberInfo
-	74,  // 55: openim.oa.UpdateJobTitleReq.jobCode:type_name -> openim.protobuf.StringValue
-	74,  // 56: openim.oa.UpdateJobTitleReq.jobName:type_name -> openim.protobuf.StringValue
-	74,  // 57: openim.oa.UpdateJobTitleReq.jobShortName:type_name -> openim.protobuf.StringValue
-	75,  // 58: openim.oa.UpdateJobTitleReq.departmentID:type_name -> openim.protobuf.Int32Value
-	74,  // 59: openim.oa.UpdateJobTitleReq.jobCompetency:type_name -> openim.protobuf.StringValue
-	74,  // 60: openim.oa.UpdateJobTitleReq.jobResponsibility:type_name -> openim.protobuf.StringValue
-	74,  // 61: openim.oa.UpdateJobTitleReq.jobDoc:type_name -> openim.protobuf.StringValue
-	74,  // 62: openim.oa.UpdateJobTitleReq.jobRemark:type_name -> openim.protobuf.StringValue
-	74,  // 63: openim.oa.UpdateJobTitleReq.status:type_name -> openim.protobuf.StringValue
-	74,  // 64: openim.oa.UpdateJobTitleReq.safeLevel:type_name -> openim.protobuf.StringValue
-	76,  // 65: openim.oa.UpdateJobTitleReq.isHead:type_name -> openim.protobuf.BoolValue
+	77,  // 55: openim.oa.UpdateJobTitleReq.jobCode:type_name -> openim.protobuf.StringValue
+	77,  // 56: openim.oa.UpdateJobTitleReq.jobName:type_name -> openim.protobuf.StringValue
+	77,  // 57: openim.oa.UpdateJobTitleReq.jobShortName:type_name -> openim.protobuf.StringValue
+	78,  // 58: openim.oa.UpdateJobTitleReq.departmentID:type_name -> openim.protobuf.Int32Value
+	77,  // 59: openim.oa.UpdateJobTitleReq.jobCompetency:type_name -> openim.protobuf.StringValue
+	77,  // 60: openim.oa.UpdateJobTitleReq.jobResponsibility:type_name -> openim.protobuf.StringValue
+	77,  // 61: openim.oa.UpdateJobTitleReq.jobDoc:type_name -> openim.protobuf.StringValue
+	77,  // 62: openim.oa.UpdateJobTitleReq.jobRemark:type_name -> openim.protobuf.StringValue
+	77,  // 63: openim.oa.UpdateJobTitleReq.status:type_name -> openim.protobuf.StringValue
+	77,  // 64: openim.oa.UpdateJobTitleReq.safeLevel:type_name -> openim.protobuf.StringValue
+	79,  // 65: openim.oa.UpdateJobTitleReq.isHead:type_name -> openim.protobuf.BoolValue
 	44,  // 66: openim.oa.GetJobTitleResp.jobTitle:type_name -> openim.oa.JobInfo
 	44,  // 67: openim.oa.GetJobTitlesResp.jobTitles:type_name -> openim.oa.JobInfo
-	77,  // 68: openim.oa.SearchJobTitleReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 68: openim.oa.SearchJobTitleReq.pagination:type_name -> openim.sdkws.RequestPagination
 	44,  // 69: openim.oa.SearchJobTitleResp.jobTitles:type_name -> openim.oa.JobInfo
-	77,  // 70: openim.oa.GetJobTitlesByDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 70: openim.oa.GetJobTitlesByDepartmentReq.pagination:type_name -> openim.sdkws.RequestPagination
 	44,  // 71: openim.oa.GetJobTitlesByDepartmentResp.jobTitles:type_name -> openim.oa.JobInfo
-	74,  // 72: openim.oa.UpdateJobReq.jobName:type_name -> openim.protobuf.StringValue
-	74,  // 73: openim.oa.UpdateJobReq.jobShortName:type_name -> openim.protobuf.StringValue
+	77,  // 72: openim.oa.UpdateJobReq.jobName:type_name -> openim.protobuf.StringValue
+	77,  // 73: openim.oa.UpdateJobReq.jobShortName:type_name -> openim.protobuf.StringValue
 	59,  // 74: openim.oa.GetJobResp.job:type_name -> openim.oa.Job
 	59,  // 75: openim.oa.GetJobsResp.jobs:type_name -> openim.oa.Job
-	77,  // 76: openim.oa.SearchJobReq.pagination:type_name -> openim.sdkws.RequestPagination
+	80,  // 76: openim.oa.SearchJobReq.pagination:type_name -> openim.sdkws.RequestPagination
 	59,  // 77: openim.oa.SearchJobResp.jobs:type_name -> openim.oa.Job
-	1,   // 78: openim.oa.oa.CreateCompany:input_type -> openim.oa.CreateCompanyReq
-	3,   // 79: openim.oa.oa.UpdateCompany:input_type -> openim.oa.UpdateCompanyReq
-	5,   // 80: openim.oa.oa.DeleteCompany:input_type -> openim.oa.DeleteCompanyReq
-	7,   // 81: openim.oa.oa.GetCompany:input_type -> openim.oa.GetCompanyReq
-	9,   // 82: openim.oa.oa.GetCompanies:input_type -> openim.oa.GetCompaniesReq
-	11,  // 83: openim.oa.oa.SearchCompany:input_type -> openim.oa.SearchCompanyReq
-	16,  // 84: openim.oa.oa.GetUserJoinedCompanies:input_type -> openim.oa.GetUserJoinedCompaniesReq
-	18,  // 85: openim.oa.oa.GetMyJoinedCompanies:input_type -> openim.oa.GetMyJoinedCompaniesReq
-	20,  // 86: openim.oa.oa.GetDepartmentTree:input_type -> openim.oa.GetDepartmentTreeReq
-	13,  // 87: openim.oa.oa.SearchCompanyAndDepartment:input_type -> openim.oa.SearchCompanyAndDepartmentReq
-	27,  // 88: openim.oa.oa.CreateDepartment:input_type -> openim.oa.CreateDepartmentReq
-	29,  // 89: openim.oa.oa.UpdateDepartment:input_type -> openim.oa.UpdateDepartmentReq
-	31,  // 90: openim.oa.oa.DeleteDepartment:input_type -> openim.oa.DeleteDepartmentReq
-	33,  // 91: openim.oa.oa.GetDepartment:input_type -> openim.oa.GetDepartmentReq
-	35,  // 92: openim.oa.oa.GetDepartments:input_type -> openim.oa.GetDepartmentsReq
-	37,  // 93: openim.oa.oa.SearchDepartment:input_type -> openim.oa.SearchDepartmentReq
-	39,  // 94: openim.oa.oa.GetMembersByCompanyAndDepartment:input_type -> openim.oa.GetMembersByCompanyAndDepartmentReq
-	42,  // 95: openim.oa.oa.GetAdminMembersByCompanyAndDepartment:input_type -> openim.oa.GetAdminMembersByCompanyAndDepartmentReq
-	45,  // 96: openim.oa.oa.CreateJobTitle:input_type -> openim.oa.CreateJobTitleReq
-	47,  // 97: openim.oa.oa.UpdateJobTitle:input_type -> openim.oa.UpdateJobTitleReq
-	49,  // 98: openim.oa.oa.DeleteJobTitle:input_type -> openim.oa.DeleteJobTitleReq
-	51,  // 99: openim.oa.oa.GetJobTitle:input_type -> openim.oa.GetJobTitleReq
-	53,  // 100: openim.oa.oa.GetJobTitles:input_type -> openim.oa.GetJobTitlesReq
-	55,  // 101: openim.oa.oa.SearchJobTitle:input_type -> openim.oa.SearchJobTitleReq
-	57,  // 102: openim.oa.oa.GetJobTitlesByDepartment:input_type -> openim.oa.GetJobTitlesByDepartmentReq
-	60,  // 103: openim.oa.oa.CreateJob:input_type -> openim.oa.CreateJobReq
-	62,  // 104: openim.oa.oa.UpdateJob:input_type -> openim.oa.UpdateJobReq
-	64,  // 105: openim.oa.oa.DeleteJob:input_type -> openim.oa.DeleteJobReq
-	66,  // 106: openim.oa.oa.GetJob:input_type -> openim.oa.GetJobReq
-	68,  // 107: openim.oa.oa.GetJobs:input_type -> openim.oa.GetJobsReq
-	70,  // 108: openim.oa.oa.SearchJob:input_type -> openim.oa.SearchJobReq
-	72,  // 109: openim.oa.oa.SyncJobFromJobTitle:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 110: openim.oa.oa.SyncOADataToChat:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 111: openim.oa.oa.SyncOADepartmentToChat:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 112: openim.oa.oa.SyncOAJobTitleToChat:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 113: openim.oa.oa.SyncOACompanyToChat:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 114: openim.oa.oa.SyncJobToChat:input_type -> openim.oa.SyncOADataToChatReq
-	72,  // 115: openim.oa.oa.SyncOAUserToChat:input_type -> openim.oa.SyncOADataToChatReq
-	2,   // 116: openim.oa.oa.CreateCompany:output_type -> openim.oa.CreateCompanyResp
-	4,   // 117: openim.oa.oa.UpdateCompany:output_type -> openim.oa.UpdateCompanyResp
-	6,   // 118: openim.oa.oa.DeleteCompany:output_type -> openim.oa.DeleteCompanyResp
-	8,   // 119: openim.oa.oa.GetCompany:output_type -> openim.oa.GetCompanyResp
-	10,  // 120: openim.oa.oa.GetCompanies:output_type -> openim.oa.GetCompaniesResp
-	12,  // 121: openim.oa.oa.SearchCompany:output_type -> openim.oa.SearchCompanyResp
-	17,  // 122: openim.oa.oa.GetUserJoinedCompanies:output_type -> openim.oa.GetUserJoinedCompaniesResp
-	19,  // 123: openim.oa.oa.GetMyJoinedCompanies:output_type -> openim.oa.GetMyJoinedCompaniesResp
-	21,  // 124: openim.oa.oa.GetDepartmentTree:output_type -> openim.oa.GetDepartmentTreeResp
-	14,  // 125: openim.oa.oa.SearchCompanyAndDepartment:output_type -> openim.oa.SearchCompanyAndDepartmentResp
-	28,  // 126: openim.oa.oa.CreateDepartment:output_type -> openim.oa.CreateDepartmentResp
-	30,  // 127: openim.oa.oa.UpdateDepartment:output_type -> openim.oa.UpdateDepartmentResp
-	32,  // 128: openim.oa.oa.DeleteDepartment:output_type -> openim.oa.DeleteDepartmentResp
-	34,  // 129: openim.oa.oa.GetDepartment:output_type -> openim.oa.GetDepartmentResp
-	36,  // 130: openim.oa.oa.GetDepartments:output_type -> openim.oa.GetDepartmentsResp
-	38,  // 131: openim.oa.oa.SearchDepartment:output_type -> openim.oa.SearchDepartmentResp
-	41,  // 132: openim.oa.oa.GetMembersByCompanyAndDepartment:output_type -> openim.oa.GetMembersByCompanyAndDepartmentResp
-	43,  // 133: openim.oa.oa.GetAdminMembersByCompanyAndDepartment:output_type -> openim.oa.GetAdminMembersByCompanyAndDepartmentResp
-	46,  // 134: openim.oa.oa.CreateJobTitle:output_type -> openim.oa.CreateJobTitleResp
-	48,  // 135: openim.oa.oa.UpdateJobTitle:output_type -> openim.oa.UpdateJobTitleResp
-	50,  // 136: openim.oa.oa.DeleteJobTitle:output_type -> openim.oa.DeleteJobTitleResp
-	52,  // 137: openim.oa.oa.GetJobTitle:output_type -> openim.oa.GetJobTitleResp
-	54,  // 138: openim.oa.oa.GetJobTitles:output_type -> openim.oa.GetJobTitlesResp
-	56,  // 139: openim.oa.oa.SearchJobTitle:output_type -> openim.oa.SearchJobTitleResp
-	58,  // 140: openim.oa.oa.GetJobTitlesByDepartment:output_type -> openim.oa.GetJobTitlesByDepartmentResp
-	61,  // 141: openim.oa.oa.CreateJob:output_type -> openim.oa.CreateJobResp
-	63,  // 142: openim.oa.oa.UpdateJob:output_type -> openim.oa.UpdateJobResp
-	65,  // 143: openim.oa.oa.DeleteJob:output_type -> openim.oa.DeleteJobResp
-	67,  // 144: openim.oa.oa.GetJob:output_type -> openim.oa.GetJobResp
-	69,  // 145: openim.oa.oa.GetJobs:output_type -> openim.oa.GetJobsResp
-	71,  // 146: openim.oa.oa.SearchJob:output_type -> openim.oa.SearchJobResp
-	73,  // 147: openim.oa.oa.SyncJobFromJobTitle:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 148: openim.oa.oa.SyncOADataToChat:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 149: openim.oa.oa.SyncOADepartmentToChat:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 150: openim.oa.oa.SyncOAJobTitleToChat:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 151: openim.oa.oa.SyncOACompanyToChat:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 152: openim.oa.oa.SyncJobToChat:output_type -> openim.oa.SyncOADataToChatResp
-	73,  // 153: openim.oa.oa.SyncOAUserToChat:output_type -> openim.oa.SyncOADataToChatResp
-	116, // [116:154] is the sub-list for method output_type
-	78,  // [78:116] is the sub-list for method input_type
-	78,  // [78:78] is the sub-list for extension type_name
-	78,  // [78:78] is the sub-list for extension extendee
-	0,   // [0:78] is the sub-list for field type_name
+	80,  // 78: openim.oa.SearchOrganizationReq.pagination:type_name -> openim.sdkws.RequestPagination
+	76,  // 79: openim.oa.SearchOrganizationResp.items:type_name -> openim.oa.SearchOrganizationItem
+	26,  // 80: openim.oa.SearchOrganizationItem.member:type_name -> openim.oa.MemberInfo
+	23,  // 81: openim.oa.SearchOrganizationItem.department:type_name -> openim.oa.DepartmentItem
+	1,   // 82: openim.oa.oa.CreateCompany:input_type -> openim.oa.CreateCompanyReq
+	3,   // 83: openim.oa.oa.UpdateCompany:input_type -> openim.oa.UpdateCompanyReq
+	5,   // 84: openim.oa.oa.DeleteCompany:input_type -> openim.oa.DeleteCompanyReq
+	7,   // 85: openim.oa.oa.GetCompany:input_type -> openim.oa.GetCompanyReq
+	9,   // 86: openim.oa.oa.GetCompanies:input_type -> openim.oa.GetCompaniesReq
+	11,  // 87: openim.oa.oa.SearchCompany:input_type -> openim.oa.SearchCompanyReq
+	16,  // 88: openim.oa.oa.GetUserJoinedCompanies:input_type -> openim.oa.GetUserJoinedCompaniesReq
+	18,  // 89: openim.oa.oa.GetMyJoinedCompanies:input_type -> openim.oa.GetMyJoinedCompaniesReq
+	20,  // 90: openim.oa.oa.GetDepartmentTree:input_type -> openim.oa.GetDepartmentTreeReq
+	13,  // 91: openim.oa.oa.SearchCompanyAndDepartment:input_type -> openim.oa.SearchCompanyAndDepartmentReq
+	27,  // 92: openim.oa.oa.CreateDepartment:input_type -> openim.oa.CreateDepartmentReq
+	29,  // 93: openim.oa.oa.UpdateDepartment:input_type -> openim.oa.UpdateDepartmentReq
+	31,  // 94: openim.oa.oa.DeleteDepartment:input_type -> openim.oa.DeleteDepartmentReq
+	33,  // 95: openim.oa.oa.GetDepartment:input_type -> openim.oa.GetDepartmentReq
+	35,  // 96: openim.oa.oa.GetDepartments:input_type -> openim.oa.GetDepartmentsReq
+	37,  // 97: openim.oa.oa.SearchDepartment:input_type -> openim.oa.SearchDepartmentReq
+	39,  // 98: openim.oa.oa.GetMembersByCompanyAndDepartment:input_type -> openim.oa.GetMembersByCompanyAndDepartmentReq
+	42,  // 99: openim.oa.oa.GetAdminMembersByCompanyAndDepartment:input_type -> openim.oa.GetAdminMembersByCompanyAndDepartmentReq
+	74,  // 100: openim.oa.oa.SearchOrganization:input_type -> openim.oa.SearchOrganizationReq
+	45,  // 101: openim.oa.oa.CreateJobTitle:input_type -> openim.oa.CreateJobTitleReq
+	47,  // 102: openim.oa.oa.UpdateJobTitle:input_type -> openim.oa.UpdateJobTitleReq
+	49,  // 103: openim.oa.oa.DeleteJobTitle:input_type -> openim.oa.DeleteJobTitleReq
+	51,  // 104: openim.oa.oa.GetJobTitle:input_type -> openim.oa.GetJobTitleReq
+	53,  // 105: openim.oa.oa.GetJobTitles:input_type -> openim.oa.GetJobTitlesReq
+	55,  // 106: openim.oa.oa.SearchJobTitle:input_type -> openim.oa.SearchJobTitleReq
+	57,  // 107: openim.oa.oa.GetJobTitlesByDepartment:input_type -> openim.oa.GetJobTitlesByDepartmentReq
+	60,  // 108: openim.oa.oa.CreateJob:input_type -> openim.oa.CreateJobReq
+	62,  // 109: openim.oa.oa.UpdateJob:input_type -> openim.oa.UpdateJobReq
+	64,  // 110: openim.oa.oa.DeleteJob:input_type -> openim.oa.DeleteJobReq
+	66,  // 111: openim.oa.oa.GetJob:input_type -> openim.oa.GetJobReq
+	68,  // 112: openim.oa.oa.GetJobs:input_type -> openim.oa.GetJobsReq
+	70,  // 113: openim.oa.oa.SearchJob:input_type -> openim.oa.SearchJobReq
+	72,  // 114: openim.oa.oa.SyncJobFromJobTitle:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 115: openim.oa.oa.SyncOADataToChat:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 116: openim.oa.oa.SyncOADepartmentToChat:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 117: openim.oa.oa.SyncOAJobTitleToChat:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 118: openim.oa.oa.SyncOACompanyToChat:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 119: openim.oa.oa.SyncJobToChat:input_type -> openim.oa.SyncOADataToChatReq
+	72,  // 120: openim.oa.oa.SyncOAUserToChat:input_type -> openim.oa.SyncOADataToChatReq
+	2,   // 121: openim.oa.oa.CreateCompany:output_type -> openim.oa.CreateCompanyResp
+	4,   // 122: openim.oa.oa.UpdateCompany:output_type -> openim.oa.UpdateCompanyResp
+	6,   // 123: openim.oa.oa.DeleteCompany:output_type -> openim.oa.DeleteCompanyResp
+	8,   // 124: openim.oa.oa.GetCompany:output_type -> openim.oa.GetCompanyResp
+	10,  // 125: openim.oa.oa.GetCompanies:output_type -> openim.oa.GetCompaniesResp
+	12,  // 126: openim.oa.oa.SearchCompany:output_type -> openim.oa.SearchCompanyResp
+	17,  // 127: openim.oa.oa.GetUserJoinedCompanies:output_type -> openim.oa.GetUserJoinedCompaniesResp
+	19,  // 128: openim.oa.oa.GetMyJoinedCompanies:output_type -> openim.oa.GetMyJoinedCompaniesResp
+	21,  // 129: openim.oa.oa.GetDepartmentTree:output_type -> openim.oa.GetDepartmentTreeResp
+	14,  // 130: openim.oa.oa.SearchCompanyAndDepartment:output_type -> openim.oa.SearchCompanyAndDepartmentResp
+	28,  // 131: openim.oa.oa.CreateDepartment:output_type -> openim.oa.CreateDepartmentResp
+	30,  // 132: openim.oa.oa.UpdateDepartment:output_type -> openim.oa.UpdateDepartmentResp
+	32,  // 133: openim.oa.oa.DeleteDepartment:output_type -> openim.oa.DeleteDepartmentResp
+	34,  // 134: openim.oa.oa.GetDepartment:output_type -> openim.oa.GetDepartmentResp
+	36,  // 135: openim.oa.oa.GetDepartments:output_type -> openim.oa.GetDepartmentsResp
+	38,  // 136: openim.oa.oa.SearchDepartment:output_type -> openim.oa.SearchDepartmentResp
+	41,  // 137: openim.oa.oa.GetMembersByCompanyAndDepartment:output_type -> openim.oa.GetMembersByCompanyAndDepartmentResp
+	43,  // 138: openim.oa.oa.GetAdminMembersByCompanyAndDepartment:output_type -> openim.oa.GetAdminMembersByCompanyAndDepartmentResp
+	75,  // 139: openim.oa.oa.SearchOrganization:output_type -> openim.oa.SearchOrganizationResp
+	46,  // 140: openim.oa.oa.CreateJobTitle:output_type -> openim.oa.CreateJobTitleResp
+	48,  // 141: openim.oa.oa.UpdateJobTitle:output_type -> openim.oa.UpdateJobTitleResp
+	50,  // 142: openim.oa.oa.DeleteJobTitle:output_type -> openim.oa.DeleteJobTitleResp
+	52,  // 143: openim.oa.oa.GetJobTitle:output_type -> openim.oa.GetJobTitleResp
+	54,  // 144: openim.oa.oa.GetJobTitles:output_type -> openim.oa.GetJobTitlesResp
+	56,  // 145: openim.oa.oa.SearchJobTitle:output_type -> openim.oa.SearchJobTitleResp
+	58,  // 146: openim.oa.oa.GetJobTitlesByDepartment:output_type -> openim.oa.GetJobTitlesByDepartmentResp
+	61,  // 147: openim.oa.oa.CreateJob:output_type -> openim.oa.CreateJobResp
+	63,  // 148: openim.oa.oa.UpdateJob:output_type -> openim.oa.UpdateJobResp
+	65,  // 149: openim.oa.oa.DeleteJob:output_type -> openim.oa.DeleteJobResp
+	67,  // 150: openim.oa.oa.GetJob:output_type -> openim.oa.GetJobResp
+	69,  // 151: openim.oa.oa.GetJobs:output_type -> openim.oa.GetJobsResp
+	71,  // 152: openim.oa.oa.SearchJob:output_type -> openim.oa.SearchJobResp
+	73,  // 153: openim.oa.oa.SyncJobFromJobTitle:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 154: openim.oa.oa.SyncOADataToChat:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 155: openim.oa.oa.SyncOADepartmentToChat:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 156: openim.oa.oa.SyncOAJobTitleToChat:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 157: openim.oa.oa.SyncOACompanyToChat:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 158: openim.oa.oa.SyncJobToChat:output_type -> openim.oa.SyncOADataToChatResp
+	73,  // 159: openim.oa.oa.SyncOAUserToChat:output_type -> openim.oa.SyncOADataToChatResp
+	121, // [121:160] is the sub-list for method output_type
+	82,  // [82:121] is the sub-list for method input_type
+	82,  // [82:82] is the sub-list for extension type_name
+	82,  // [82:82] is the sub-list for extension extendee
+	0,   // [0:82] is the sub-list for field type_name
 }
 
 func init() { file_oa_oa_proto_init() }
@@ -5958,7 +6160,7 @@ func file_oa_oa_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_oa_oa_proto_rawDesc), len(file_oa_oa_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   74,
+			NumMessages:   77,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
