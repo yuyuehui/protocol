@@ -120,7 +120,7 @@ type OaClient interface {
 	GetMembersByCompanyAndDepartment(ctx context.Context, in *GetMembersByCompanyAndDepartmentReq, opts ...grpc.CallOption) (*GetMembersByCompanyAndDepartmentResp, error)
 	// 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
 	GetAdminMembersByCompanyAndDepartment(ctx context.Context, in *GetAdminMembersByCompanyAndDepartmentReq, opts ...grpc.CallOption) (*GetAdminMembersByCompanyAndDepartmentResp, error)
-	// 企业通讯录搜索（前台用）：在当前用户所在企业里按关键词搜人员和部门，服务端匹配、排序、分页
+	// 企业通讯录搜索（前台用）：在全集团所有企业里按关键词搜人员和部门，服务端匹配、排序、分页
 	SearchOrganization(ctx context.Context, in *SearchOrganizationReq, opts ...grpc.CallOption) (*SearchOrganizationResp, error)
 	// 企业通讯录增量同步（前台用，SDK 本地缓存）：按客户端版本返回之后变化的部门和人员，版本无效或过旧时返回全量
 	GetIncrementalOrganization(ctx context.Context, in *GetIncrementalOrganizationReq, opts ...grpc.CallOption) (*GetIncrementalOrganizationResp, error)
@@ -633,7 +633,7 @@ type OaServer interface {
 	GetMembersByCompanyAndDepartment(context.Context, *GetMembersByCompanyAndDepartmentReq) (*GetMembersByCompanyAndDepartmentResp, error)
 	// 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
 	GetAdminMembersByCompanyAndDepartment(context.Context, *GetAdminMembersByCompanyAndDepartmentReq) (*GetAdminMembersByCompanyAndDepartmentResp, error)
-	// 企业通讯录搜索（前台用）：在当前用户所在企业里按关键词搜人员和部门，服务端匹配、排序、分页
+	// 企业通讯录搜索（前台用）：在全集团所有企业里按关键词搜人员和部门，服务端匹配、排序、分页
 	SearchOrganization(context.Context, *SearchOrganizationReq) (*SearchOrganizationResp, error)
 	// 企业通讯录增量同步（前台用，SDK 本地缓存）：按客户端版本返回之后变化的部门和人员，版本无效或过旧时返回全量
 	GetIncrementalOrganization(context.Context, *GetIncrementalOrganizationReq) (*GetIncrementalOrganizationResp, error)
