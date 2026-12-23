@@ -5448,13 +5448,14 @@ func (x *AdminCountUserPendingSchedulesResp) GetCounts() []*UserPendingScheduleC
 
 // AdminTransferSchedulesReq 管理员转移日程请求
 type AdminTransferSchedulesReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromUserID    string                 `protobuf:"bytes,1,opt,name=fromUserID,proto3" json:"fromUserID"`   // 原所有者用户ID（必填）
-	ToUserID      string                 `protobuf:"bytes,2,opt,name=toUserID,proto3" json:"toUserID"`       // 接收人用户ID（必填，不能与 fromUserID 相同）
-	ScheduleIDs   []string               `protobuf:"bytes,3,rep,name=scheduleIDs,proto3" json:"scheduleIDs"` // 要转移的日程ID列表
-	GroupIDs      []string               `protobuf:"bytes,4,rep,name=groupIDs,proto3" json:"groupIDs"`       // 要转移的日历分组ID列表（与 scheduleIDs 合计最多 200）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	FromUserID     string                 `protobuf:"bytes,1,opt,name=fromUserID,proto3" json:"fromUserID"`         // 原所有者用户ID（必填）
+	ToUserID       string                 `protobuf:"bytes,2,opt,name=toUserID,proto3" json:"toUserID"`             // 接收人用户ID（必填，不能与 fromUserID 相同）
+	ScheduleIDs    []string               `protobuf:"bytes,3,rep,name=scheduleIDs,proto3" json:"scheduleIDs"`       // 要转移的日程ID列表
+	GroupIDs       []string               `protobuf:"bytes,4,rep,name=groupIDs,proto3" json:"groupIDs"`             // 要转移的日历分组ID列表（与 scheduleIDs 合计最多 200）
+	OperatorUserID string                 `protobuf:"bytes,5,opt,name=operatorUserID,proto3" json:"operatorUserID"` // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AdminTransferSchedulesReq) Reset() {
@@ -5515,6 +5516,13 @@ func (x *AdminTransferSchedulesReq) GetGroupIDs() []string {
 	return nil
 }
 
+func (x *AdminTransferSchedulesReq) GetOperatorUserID() string {
+	if x != nil {
+		return x.OperatorUserID
+	}
+	return ""
+}
+
 // AdminTransferSchedulesResp 管理员转移日程响应
 type AdminTransferSchedulesResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -5566,6 +5574,7 @@ type AdminRemoveScheduleAttendeeReq struct {
 	UserID                 string                 `protobuf:"bytes,1,opt,name=userID,proto3" json:"userID"`                                  // 要移除的用户ID（必填）
 	ScheduleIDs            []string               `protobuf:"bytes,2,rep,name=scheduleIDs,proto3" json:"scheduleIDs"`                        // 日程ID列表（最多 200）
 	RemoveFromSharedGroups bool                   `protobuf:"varint,3,opt,name=removeFromSharedGroups,proto3" json:"removeFromSharedGroups"` // 是否同时从他人共享的日历分组中移除
+	OperatorUserID         string                 `protobuf:"bytes,4,opt,name=operatorUserID,proto3" json:"operatorUserID"`                  // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -5621,6 +5630,13 @@ func (x *AdminRemoveScheduleAttendeeReq) GetRemoveFromSharedGroups() bool {
 	return false
 }
 
+func (x *AdminRemoveScheduleAttendeeReq) GetOperatorUserID() string {
+	if x != nil {
+		return x.OperatorUserID
+	}
+	return ""
+}
+
 // AdminRemoveScheduleAttendeeResp 管理员移除日程参与人响应
 type AdminRemoveScheduleAttendeeResp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -5668,10 +5684,11 @@ func (x *AdminRemoveScheduleAttendeeResp) GetResults() []*HandoverItemResult {
 
 // AdminCancelSchedulesReq 管理员取消日程请求
 type AdminCancelSchedulesReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ScheduleIDs   []string               `protobuf:"bytes,1,rep,name=scheduleIDs,proto3" json:"scheduleIDs"` // 日程ID列表（必填，最多 200）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ScheduleIDs    []string               `protobuf:"bytes,1,rep,name=scheduleIDs,proto3" json:"scheduleIDs"`       // 日程ID列表（必填，最多 200）
+	OperatorUserID string                 `protobuf:"bytes,2,opt,name=operatorUserID,proto3" json:"operatorUserID"` // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AdminCancelSchedulesReq) Reset() {
@@ -5709,6 +5726,13 @@ func (x *AdminCancelSchedulesReq) GetScheduleIDs() []string {
 		return x.ScheduleIDs
 	}
 	return nil
+}
+
+func (x *AdminCancelSchedulesReq) GetOperatorUserID() string {
+	if x != nil {
+		return x.OperatorUserID
+	}
+	return ""
 }
 
 // AdminCancelSchedulesResp 管理员取消日程响应
@@ -6227,24 +6251,27 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"!AdminCountUserPendingSchedulesReq\x12\x18\n" +
 	"\auserIDs\x18\x01 \x03(\tR\auserIDs\"g\n" +
 	"\"AdminCountUserPendingSchedulesResp\x12A\n" +
-	"\x06counts\x18\x01 \x03(\v2).openim.schedule.UserPendingScheduleCountR\x06counts\"\x95\x01\n" +
+	"\x06counts\x18\x01 \x03(\v2).openim.schedule.UserPendingScheduleCountR\x06counts\"\xbd\x01\n" +
 	"\x19AdminTransferSchedulesReq\x12\x1e\n" +
 	"\n" +
 	"fromUserID\x18\x01 \x01(\tR\n" +
 	"fromUserID\x12\x1a\n" +
 	"\btoUserID\x18\x02 \x01(\tR\btoUserID\x12 \n" +
 	"\vscheduleIDs\x18\x03 \x03(\tR\vscheduleIDs\x12\x1a\n" +
-	"\bgroupIDs\x18\x04 \x03(\tR\bgroupIDs\"[\n" +
+	"\bgroupIDs\x18\x04 \x03(\tR\bgroupIDs\x12&\n" +
+	"\x0eoperatorUserID\x18\x05 \x01(\tR\x0eoperatorUserID\"[\n" +
 	"\x1aAdminTransferSchedulesResp\x12=\n" +
-	"\aresults\x18\x01 \x03(\v2#.openim.schedule.HandoverItemResultR\aresults\"\x92\x01\n" +
+	"\aresults\x18\x01 \x03(\v2#.openim.schedule.HandoverItemResultR\aresults\"\xba\x01\n" +
 	"\x1eAdminRemoveScheduleAttendeeReq\x12\x16\n" +
 	"\x06userID\x18\x01 \x01(\tR\x06userID\x12 \n" +
 	"\vscheduleIDs\x18\x02 \x03(\tR\vscheduleIDs\x126\n" +
-	"\x16removeFromSharedGroups\x18\x03 \x01(\bR\x16removeFromSharedGroups\"`\n" +
+	"\x16removeFromSharedGroups\x18\x03 \x01(\bR\x16removeFromSharedGroups\x12&\n" +
+	"\x0eoperatorUserID\x18\x04 \x01(\tR\x0eoperatorUserID\"`\n" +
 	"\x1fAdminRemoveScheduleAttendeeResp\x12=\n" +
-	"\aresults\x18\x01 \x03(\v2#.openim.schedule.HandoverItemResultR\aresults\";\n" +
+	"\aresults\x18\x01 \x03(\v2#.openim.schedule.HandoverItemResultR\aresults\"c\n" +
 	"\x17AdminCancelSchedulesReq\x12 \n" +
-	"\vscheduleIDs\x18\x01 \x03(\tR\vscheduleIDs\"Y\n" +
+	"\vscheduleIDs\x18\x01 \x03(\tR\vscheduleIDs\x12&\n" +
+	"\x0eoperatorUserID\x18\x02 \x01(\tR\x0eoperatorUserID\"Y\n" +
 	"\x18AdminCancelSchedulesResp\x12=\n" +
 	"\aresults\x18\x01 \x03(\v2#.openim.schedule.HandoverItemResultR\aresults*g\n" +
 	"\tDayOfWeek\x12\n" +

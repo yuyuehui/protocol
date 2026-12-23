@@ -768,6 +768,7 @@ message AdminTransferSchedulesReq {
   string toUserID = 2;              // 接收人用户ID（必填，不能与 fromUserID 相同）
   repeated string scheduleIDs = 3;  // 要转移的日程ID列表
   repeated string groupIDs = 4;     // 要转移的日历分组ID列表（与 scheduleIDs 合计最多 200）
+  string operatorUserID = 5;        // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
 }
 
 // AdminTransferSchedulesResp 管理员转移日程响应
@@ -780,6 +781,7 @@ message AdminRemoveScheduleAttendeeReq {
   string userID = 1;                 // 要移除的用户ID（必填）
   repeated string scheduleIDs = 2;   // 日程ID列表（最多 200）
   bool removeFromSharedGroups = 3;   // 是否同时从他人共享的日历分组中移除
+  string operatorUserID = 4;         // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
 }
 
 // AdminRemoveScheduleAttendeeResp 管理员移除日程参与人响应
@@ -790,6 +792,7 @@ message AdminRemoveScheduleAttendeeResp {
 // AdminCancelSchedulesReq 管理员取消日程请求
 message AdminCancelSchedulesReq {
   repeated string scheduleIDs = 1;   // 日程ID列表（必填，最多 200）
+  string operatorUserID = 2;         // 实际操作的后台管理员用户ID（写入交接日志；为空时取调用方 opUserID）
 }
 
 // AdminCancelSchedulesResp 管理员取消日程响应
