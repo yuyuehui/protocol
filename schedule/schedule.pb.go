@@ -769,6 +769,9 @@ type ScheduleInfo struct {
 	InstanceStartTime int64                         `protobuf:"varint,30,opt,name=instanceStartTime,proto3" json:"instanceStartTime"` // 重复日程实例开始时间（计算字段，不存储：列表按实例展开时等于该实例的 startTime，非重复日程/未展开时为 0；用于后续 update/delete 按实例定位）
 	MeetingID         string                        `protobuf:"bytes,31,opt,name=meetingID,proto3" json:"meetingID"`                  // 关联会议ID（计算字段，仅 type=MEETING 时填充，可直接用于入会）
 	MeetingNumber     string                        `protobuf:"bytes,32,opt,name=meetingNumber,proto3" json:"meetingNumber"`          // 关联会议号（计算字段，同 meetingID）
+	IsPrivate         bool                          `protobuf:"varint,33,opt,name=isPrivate,proto3" json:"isPrivate"`                 // 仅参与人可见（私密）：日历共享成员只能看到时间，不能主动加入
+	DetailHidden      bool                          `protobuf:"varint,34,opt,name=detailHidden,proto3" json:"detailHidden"`           // 本次返回隐藏了详情（计算字段）：私密日程对非参与人，或仅忙闲共享；只含时间等信息，标题为占位文字
+	CanJoin           bool                          `protobuf:"varint,35,opt,name=canJoin,proto3" json:"canJoin"`                     // 当前用户能否主动加入（计算字段）：允许主动加入、非私密、未参与，且仍有该日历的详情共享权限
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1027,6 +1030,27 @@ func (x *ScheduleInfo) GetMeetingNumber() string {
 	return ""
 }
 
+func (x *ScheduleInfo) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
+}
+
+func (x *ScheduleInfo) GetDetailHidden() bool {
+	if x != nil {
+		return x.DetailHidden
+	}
+	return false
+}
+
+func (x *ScheduleInfo) GetCanJoin() bool {
+	if x != nil {
+		return x.CanJoin
+	}
+	return false
+}
+
 // CreateScheduleReq 创建日程请求
 type CreateScheduleReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -1052,6 +1076,7 @@ type CreateScheduleReq struct {
 	Reminders       []int32                `protobuf:"varint,20,rep,packed,name=reminders,proto3" json:"reminders"`                  // 提醒类型列表（可选，可多选）：0=开始时 1=5分钟前 2=15分钟前 3=1小时前 4=1天前
 	SendToChat      bool                   `protobuf:"varint,21,opt,name=sendToChat,proto3" json:"sendToChat"`                       // 是否发送消息到聊天（可选，默认false）
 	MessageContent  string                 `protobuf:"bytes,22,opt,name=messageContent,proto3" json:"messageContent"`                // 消息内容（可选，当sendToChat为true时使用，不传则使用默认内容）
+	IsPrivate       bool                   `protobuf:"varint,23,opt,name=isPrivate,proto3" json:"isPrivate"`                         // 仅参与人可见（可选，默认false）。allowMemberJoin 仍按创建人原意传，私密期间服务端不允许主动加入
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1238,6 +1263,13 @@ func (x *CreateScheduleReq) GetMessageContent() string {
 		return x.MessageContent
 	}
 	return ""
+}
+
+func (x *CreateScheduleReq) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
 }
 
 // CreateScheduleResp 创建日程响应
@@ -1530,6 +1562,7 @@ type UpdateScheduleReq struct {
 	// 明确清空的列表字段（可选）：attachmentURLs / attendeeUserIDs / reminders。
 	// repeated 字段经 protobuf 二进制编码后无法区分"未传"和"空数组"，清空必须通过此字段表达；列在此处的字段不能同时传非空值。
 	ClearFields   []string `protobuf:"bytes,25,rep,name=clearFields,proto3" json:"clearFields"`
+	IsPrivate     *bool    `protobuf:"varint,26,opt,name=isPrivate,proto3,oneof" json:"isPrivate"` // 仅参与人可见（可选）。取消私密后主动加入恢复为 allowMemberJoin 的原值
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1737,6 +1770,13 @@ func (x *UpdateScheduleReq) GetClearFields() []string {
 		return x.ClearFields
 	}
 	return nil
+}
+
+func (x *UpdateScheduleReq) GetIsPrivate() bool {
+	if x != nil && x.IsPrivate != nil {
+		return *x.IsPrivate
+	}
+	return false
 }
 
 // UpdateScheduleResp 更新日程响应
@@ -5822,7 +5862,8 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\x13callReminderUserIDs\x18\v \x03(\tR\x13callReminderUserIDs\x12?\n" +
 	"\n" +
 	"muteOnJoin\x18\f \x01(\x0e2\x1f.openim.schedule.MuteOnJoinTypeR\n" +
-	"muteOnJoin\"\xcd\t\n" +
+	"muteOnJoin\"\xa9\n" +
+	"\n" +
 	"\fScheduleInfo\x12\x1e\n" +
 	"\n" +
 	"scheduleID\x18\x01 \x01(\tR\n" +
@@ -5864,7 +5905,10 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\broomInfo\x18\x1d \x01(\v2$.openim.meeting_room.MeetingRoomInfoR\broomInfo\x12,\n" +
 	"\x11instanceStartTime\x18\x1e \x01(\x03R\x11instanceStartTime\x12\x1c\n" +
 	"\tmeetingID\x18\x1f \x01(\tR\tmeetingID\x12$\n" +
-	"\rmeetingNumber\x18  \x01(\tR\rmeetingNumber\"\xc9\x06\n" +
+	"\rmeetingNumber\x18  \x01(\tR\rmeetingNumber\x12\x1c\n" +
+	"\tisPrivate\x18! \x01(\bR\tisPrivate\x12\"\n" +
+	"\fdetailHidden\x18\" \x01(\bR\fdetailHidden\x12\x18\n" +
+	"\acanJoin\x18# \x01(\bR\acanJoin\"\xe7\x06\n" +
 	"\x11CreateScheduleReq\x12$\n" +
 	"\rcreatorUserID\x18\x01 \x01(\tR\rcreatorUserID\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
@@ -5894,7 +5938,8 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\n" +
 	"sendToChat\x18\x15 \x01(\bR\n" +
 	"sendToChat\x12&\n" +
-	"\x0emessageContent\x18\x16 \x01(\tR\x0emessageContent\"\x9b\x01\n" +
+	"\x0emessageContent\x18\x16 \x01(\tR\x0emessageContent\x12\x1c\n" +
+	"\tisPrivate\x18\x17 \x01(\bR\tisPrivate\"\x9b\x01\n" +
 	"\x12CreateScheduleResp\x12A\n" +
 	"\fscheduleInfo\x18\x01 \x01(\v2\x1d.openim.schedule.ScheduleInfoR\fscheduleInfo\x12&\n" +
 	"\x0econversationID\x18\x02 \x01(\tR\x0econversationID\x12\x1a\n" +
@@ -5912,7 +5957,7 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\vserverMsgID\x18\x04 \x01(\tR\vserverMsgID\x12\x1a\n" +
 	"\btargetID\x18\x05 \x01(\tR\btargetID\"c\n" +
 	"\x19CreateScheduleMessageResp\x12F\n" +
-	"\aresults\x18\x01 \x03(\v2,.openim.schedule.CreateScheduleMessageResultR\aresults\"\xc3\n" +
+	"\aresults\x18\x01 \x03(\v2,.openim.schedule.CreateScheduleMessageResultR\aresults\"\xf4\n" +
 	"\n" +
 	"\x11UpdateScheduleReq\x12\x1e\n" +
 	"\n" +
@@ -5947,7 +5992,8 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\visTemporary\x18\x16 \x01(\bH\x10R\visTemporary\x88\x01\x01\x12C\n" +
 	"\vupdateScope\x18\x17 \x01(\x0e2\x1c.openim.schedule.UpdateScopeH\x11R\vupdateScope\x88\x01\x01\x121\n" +
 	"\x11instanceStartTime\x18\x18 \x01(\x03H\x12R\x11instanceStartTime\x88\x01\x01\x12 \n" +
-	"\vclearFields\x18\x19 \x03(\tR\vclearFieldsB\b\n" +
+	"\vclearFields\x18\x19 \x03(\tR\vclearFields\x12!\n" +
+	"\tisPrivate\x18\x1a \x01(\bH\x13R\tisPrivate\x88\x01\x01B\b\n" +
 	"\x06_titleB\f\n" +
 	"\n" +
 	"_startTimeB\n" +
@@ -5968,7 +6014,9 @@ const file_schedule_schedule_proto_rawDesc = "" +
 	"\x10_meetingSettingsB\x0e\n" +
 	"\f_isTemporaryB\x0e\n" +
 	"\f_updateScopeB\x14\n" +
-	"\x12_instanceStartTime\"W\n" +
+	"\x12_instanceStartTimeB\f\n" +
+	"\n" +
+	"_isPrivate\"W\n" +
 	"\x12UpdateScheduleResp\x12A\n" +
 	"\fscheduleInfo\x18\x01 \x01(\v2\x1d.openim.schedule.ScheduleInfoR\fscheduleInfo\"\xf9\x01\n" +
 	"\x11DeleteScheduleReq\x12\x1e\n" +

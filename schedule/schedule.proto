@@ -140,6 +140,9 @@ message ScheduleInfo {
   int64 instanceStartTime = 30; // 重复日程实例开始时间（计算字段，不存储：列表按实例展开时等于该实例的 startTime，非重复日程/未展开时为 0；用于后续 update/delete 按实例定位）
   string meetingID = 31;     // 关联会议ID（计算字段，仅 type=MEETING 时填充，可直接用于入会）
   string meetingNumber = 32; // 关联会议号（计算字段，同 meetingID）
+  bool isPrivate = 33;       // 仅参与人可见（私密）：日历共享成员只能看到时间，不能主动加入
+  bool detailHidden = 34;    // 本次返回隐藏了详情（计算字段）：私密日程对非参与人，或仅忙闲共享；只含时间等信息，标题为占位文字
+  bool canJoin = 35;         // 当前用户能否主动加入（计算字段）：允许主动加入、非私密、未参与，且仍有该日历的详情共享权限
 }
 
 // CreateScheduleReq 创建日程请求
@@ -166,6 +169,7 @@ message CreateScheduleReq {
   repeated int32 reminders = 20; // 提醒类型列表（可选，可多选）：0=开始时 1=5分钟前 2=15分钟前 3=1小时前 4=1天前
   bool sendToChat = 21; // 是否发送消息到聊天（可选，默认false）
   string messageContent = 22; // 消息内容（可选，当sendToChat为true时使用，不传则使用默认内容）
+  bool isPrivate = 23; // 仅参与人可见（可选，默认false）。allowMemberJoin 仍按创建人原意传，私密期间服务端不允许主动加入
 }
 
 // CreateScheduleResp 创建日程响应
@@ -235,6 +239,7 @@ message UpdateScheduleReq {
   // 明确清空的列表字段（可选）：attachmentURLs / attendeeUserIDs / reminders。
   // repeated 字段经 protobuf 二进制编码后无法区分"未传"和"空数组"，清空必须通过此字段表达；列在此处的字段不能同时传非空值。
   repeated string clearFields = 25;
+  optional bool isPrivate = 26; // 仅参与人可见（可选）。取消私密后主动加入恢复为 allowMemberJoin 的原值
 }
 
 // UpdateScheduleResp 更新日程响应
