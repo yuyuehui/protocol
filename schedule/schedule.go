@@ -602,3 +602,73 @@ func (x *SendScheduleNotificationsByIDsReq) Check() error {
 	}
 	return nil
 }
+
+const (
+	adminHandoverMaxItems = 200 // 管理员交接单次最多处理的日程/分组数
+	adminCountMaxUsers    = 100 // 管理员批量统计单次最多用户数
+)
+
+// AdminGetUserPendingSchedulesReq Check 管理员查询用户待交接日程请求参数校验
+func (x *AdminGetUserPendingSchedulesReq) Check() error {
+	if x.UserID == "" {
+		return errs.ErrArgs.WrapMsg("userID is required")
+	}
+	return nil
+}
+
+// AdminCountUserPendingSchedulesReq Check 管理员批量统计用户待交接日程数量请求参数校验
+func (x *AdminCountUserPendingSchedulesReq) Check() error {
+	if len(x.UserIDs) == 0 {
+		return errs.ErrArgs.WrapMsg("userIDs is required and cannot be empty")
+	}
+	if len(x.UserIDs) > adminCountMaxUsers {
+		return errs.ErrArgs.WrapMsg("userIDs cannot exceed 100")
+	}
+	return nil
+}
+
+// AdminTransferSchedulesReq Check 管理员转移日程请求参数校验
+func (x *AdminTransferSchedulesReq) Check() error {
+	if x.FromUserID == "" {
+		return errs.ErrArgs.WrapMsg("fromUserID is required")
+	}
+	if x.ToUserID == "" {
+		return errs.ErrArgs.WrapMsg("toUserID is required")
+	}
+	if x.FromUserID == x.ToUserID {
+		return errs.ErrArgs.WrapMsg("toUserID cannot be the same as fromUserID")
+	}
+	total := len(x.ScheduleIDs) + len(x.GroupIDs)
+	if total == 0 {
+		return errs.ErrArgs.WrapMsg("scheduleIDs and groupIDs cannot both be empty")
+	}
+	if total > adminHandoverMaxItems {
+		return errs.ErrArgs.WrapMsg("scheduleIDs and groupIDs combined cannot exceed 200")
+	}
+	return nil
+}
+
+// AdminRemoveScheduleAttendeeReq Check 管理员移除日程参与人请求参数校验
+func (x *AdminRemoveScheduleAttendeeReq) Check() error {
+	if x.UserID == "" {
+		return errs.ErrArgs.WrapMsg("userID is required")
+	}
+	if len(x.ScheduleIDs) == 0 && !x.RemoveFromSharedGroups {
+		return errs.ErrArgs.WrapMsg("scheduleIDs cannot be empty when removeFromSharedGroups is false")
+	}
+	if len(x.ScheduleIDs) > adminHandoverMaxItems {
+		return errs.ErrArgs.WrapMsg("scheduleIDs cannot exceed 200")
+	}
+	return nil
+}
+
+// AdminCancelSchedulesReq Check 管理员取消日程请求参数校验
+func (x *AdminCancelSchedulesReq) Check() error {
+	if len(x.ScheduleIDs) == 0 {
+		return errs.ErrArgs.WrapMsg("scheduleIDs is required and cannot be empty")
+	}
+	if len(x.ScheduleIDs) > adminHandoverMaxItems {
+		return errs.ErrArgs.WrapMsg("scheduleIDs cannot exceed 200")
+	}
+	return nil
+}

@@ -567,6 +567,23 @@ service Schedule {
 
   // 查询用户哪些提醒已读（供新设备同步时过滤）
   rpc GetAckedReminders(GetAckedRemindersReq) returns (GetAckedRemindersResp);
+
+  // ==================== 管理员交接离职人员日程 ====================
+
+  // 管理员查询某用户待交接的日程/会议、参与的日程、共享出去的日历分组
+  rpc AdminGetUserPendingSchedules(AdminGetUserPendingSchedulesReq) returns (AdminGetUserPendingSchedulesResp);
+
+  // 管理员批量统计多个用户待交接的日程数量
+  rpc AdminCountUserPendingSchedules(AdminCountUserPendingSchedulesReq) returns (AdminCountUserPendingSchedulesResp);
+
+  // 管理员将某用户创建的日程/会议、日历分组转移给另一用户
+  rpc AdminTransferSchedules(AdminTransferSchedulesReq) returns (AdminTransferSchedulesResp);
+
+  // 管理员将某用户从日程参与人（及共享日历）中移除
+  rpc AdminRemoveScheduleAttendee(AdminRemoveScheduleAttendeeReq) returns (AdminRemoveScheduleAttendeeResp);
+
+  // 管理员取消日程/会议
+  rpc AdminCancelSchedules(AdminCancelSchedulesReq) returns (AdminCancelSchedulesResp);
 }
 
 // ==================== 日程分组相关消息定义 ====================
@@ -684,3 +701,98 @@ message SendScheduleNotificationsByIDsResp {
   string groupID = 4;      // 建群模式时返回创建的群组ID
 }
 
+// ==================== 管理员交接离职人员日程相关消息定义 ====================
+
+// HandoverScheduleBrief 待交接日程摘要
+message HandoverScheduleBrief {
+  string scheduleID = 1;       // 日程ID
+  string title = 2;            // 标题
+  int32 type = 3;              // 类型：0=日程，1=会议
+  int64 startTime = 4;         // 开始时间
+  int64 endTime = 5;           // 结束时间
+  bool recurring = 6;          // 是否重复日程
+  bool inProgress = 7;         // 是否正在进行中
+  string scheduleGroupID = 8;  // 所属日程分组ID
+  string creatorUserID = 9;    // 创建者用户ID
+  string seriesHint = 10;      // 同一系列被拆成多条时，填"同系列还有 N 条"之类的提示，否则为空
+}
+
+// HandoverGroupBrief 待交接日历分组摘要
+message HandoverGroupBrief {
+  string groupID = 1;     // 分组ID
+  string groupName = 2;   // 分组名称
+  int32 shareCount = 3;   // 共享人数
+}
+
+// HandoverItemResult 交接操作单项结果
+message HandoverItemResult {
+  string id = 1;       // 日程ID或分组ID
+  string status = 2;   // 结果：success / failed / skipped_in_progress
+  string reason = 3;   // 失败或跳过原因
+}
+
+// UserPendingScheduleCount 用户待交接日程数量
+message UserPendingScheduleCount {
+  string userID = 1;            // 用户ID
+  int32 createdSchedules = 2;   // 创建的日程数
+  int32 createdMeetings = 3;    // 创建的会议数
+  int32 attending = 4;          // 参与的日程/会议数
+  int32 sharedGroups = 5;       // 共享出去的日历分组数
+}
+
+// AdminGetUserPendingSchedulesReq 管理员查询用户待交接日程请求
+message AdminGetUserPendingSchedulesReq {
+  string userID = 1;   // 用户ID（必填）
+}
+
+// AdminGetUserPendingSchedulesResp 管理员查询用户待交接日程响应
+message AdminGetUserPendingSchedulesResp {
+  repeated HandoverScheduleBrief created = 1;     // 该用户创建的日程/会议
+  repeated HandoverScheduleBrief attending = 2;   // 该用户参与的日程/会议
+  repeated HandoverGroupBrief sharedGroups = 3;   // 该用户共享出去的日历分组
+}
+
+// AdminCountUserPendingSchedulesReq 管理员批量统计用户待交接日程数量请求
+message AdminCountUserPendingSchedulesReq {
+  repeated string userIDs = 1;   // 用户ID列表（必填，最多 100）
+}
+
+// AdminCountUserPendingSchedulesResp 管理员批量统计用户待交接日程数量响应
+message AdminCountUserPendingSchedulesResp {
+  repeated UserPendingScheduleCount counts = 1;
+}
+
+// AdminTransferSchedulesReq 管理员转移日程请求
+message AdminTransferSchedulesReq {
+  string fromUserID = 1;            // 原所有者用户ID（必填）
+  string toUserID = 2;              // 接收人用户ID（必填，不能与 fromUserID 相同）
+  repeated string scheduleIDs = 3;  // 要转移的日程ID列表
+  repeated string groupIDs = 4;     // 要转移的日历分组ID列表（与 scheduleIDs 合计最多 200）
+}
+
+// AdminTransferSchedulesResp 管理员转移日程响应
+message AdminTransferSchedulesResp {
+  repeated HandoverItemResult results = 1;
+}
+
+// AdminRemoveScheduleAttendeeReq 管理员移除日程参与人请求
+message AdminRemoveScheduleAttendeeReq {
+  string userID = 1;                 // 要移除的用户ID（必填）
+  repeated string scheduleIDs = 2;   // 日程ID列表（最多 200）
+  bool removeFromSharedGroups = 3;   // 是否同时从他人共享的日历分组中移除
+}
+
+// AdminRemoveScheduleAttendeeResp 管理员移除日程参与人响应
+message AdminRemoveScheduleAttendeeResp {
+  repeated HandoverItemResult results = 1;
+}
+
+// AdminCancelSchedulesReq 管理员取消日程请求
+message AdminCancelSchedulesReq {
+  repeated string scheduleIDs = 1;   // 日程ID列表（必填，最多 200）
+}
+
+// AdminCancelSchedulesResp 管理员取消日程响应
+message AdminCancelSchedulesResp {
+  repeated HandoverItemResult results = 1;
+}

@@ -86,3 +86,94 @@ func TestUpdateScheduleReqClearFieldsCheck(t *testing.T) {
 		t.Fatalf("valid clear field rejected: %v", err)
 	}
 }
+
+func TestAdminTransferSchedulesReqCheck(t *testing.T) {
+	ok := &AdminTransferSchedulesReq{FromUserID: "a", ToUserID: "b", ScheduleIDs: []string{"s1"}}
+	if err := ok.Check(); err != nil {
+		t.Fatal(err)
+	}
+	okGroupOnly := &AdminTransferSchedulesReq{FromUserID: "a", ToUserID: "b", GroupIDs: []string{"g1"}}
+	if err := okGroupOnly.Check(); err != nil {
+		t.Fatal(err)
+	}
+	okMax := &AdminTransferSchedulesReq{FromUserID: "a", ToUserID: "b", ScheduleIDs: make([]string, 150), GroupIDs: make([]string, 50)}
+	if err := okMax.Check(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []*AdminTransferSchedulesReq{
+		{FromUserID: "", ToUserID: "b", ScheduleIDs: []string{"s1"}},
+		{FromUserID: "a", ToUserID: "", ScheduleIDs: []string{"s1"}},
+		{FromUserID: "a", ToUserID: "a", ScheduleIDs: []string{"s1"}},
+		{FromUserID: "a", ToUserID: "b"},                                                                 // 什么都没选
+		{FromUserID: "a", ToUserID: "b", ScheduleIDs: make([]string, 201)},                               // 超 200
+		{FromUserID: "a", ToUserID: "b", ScheduleIDs: make([]string, 150), GroupIDs: make([]string, 51)}, // 合计超 200
+	} {
+		if bad.Check() == nil {
+			t.Fatalf("want error for %+v", bad)
+		}
+	}
+}
+
+func TestAdminRemoveScheduleAttendeeReqCheck(t *testing.T) {
+	for _, ok := range []*AdminRemoveScheduleAttendeeReq{
+		{UserID: "u", ScheduleIDs: []string{"s1"}},
+		{UserID: "u", RemoveFromSharedGroups: true}, // 只移出共享日历
+		{UserID: "u", ScheduleIDs: make([]string, 200)},
+	} {
+		if err := ok.Check(); err != nil {
+			t.Fatalf("unexpected error for %+v: %v", ok, err)
+		}
+	}
+	for _, bad := range []*AdminRemoveScheduleAttendeeReq{
+		{UserID: "", ScheduleIDs: []string{"s1"}},
+		{UserID: "u"}, // scheduleIDs 为空且不移出共享日历
+		{UserID: "u", ScheduleIDs: make([]string, 201), RemoveFromSharedGroups: true}, // 超 200
+	} {
+		if bad.Check() == nil {
+			t.Fatalf("want error for %+v", bad)
+		}
+	}
+}
+
+func TestAdminCancelSchedulesReqCheck(t *testing.T) {
+	if err := (&AdminCancelSchedulesReq{ScheduleIDs: []string{"s1"}}).Check(); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&AdminCancelSchedulesReq{ScheduleIDs: make([]string, 200)}).Check(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []*AdminCancelSchedulesReq{
+		{},
+		{ScheduleIDs: make([]string, 201)},
+	} {
+		if bad.Check() == nil {
+			t.Fatalf("want error for %+v", bad)
+		}
+	}
+}
+
+func TestAdminCountUserPendingSchedulesReqCheck(t *testing.T) {
+	if err := (&AdminCountUserPendingSchedulesReq{UserIDs: []string{"u"}}).Check(); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&AdminCountUserPendingSchedulesReq{UserIDs: make([]string, 100)}).Check(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []*AdminCountUserPendingSchedulesReq{
+		{},
+		{UserIDs: make([]string, 101)},
+	} {
+		if bad.Check() == nil {
+			t.Fatalf("want error for %+v", bad)
+		}
+	}
+}
+
+func TestAdminGetUserPendingSchedulesReqCheck(t *testing.T) {
+	if err := (&AdminGetUserPendingSchedulesReq{UserID: "u"}).Check(); err != nil {
+		t.Fatal(err)
+	}
+	if (&AdminGetUserPendingSchedulesReq{}).Check() == nil {
+		t.Fatal("want error for empty userID")
+	}
+}
