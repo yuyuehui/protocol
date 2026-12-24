@@ -334,6 +334,9 @@ const (
 	TipKind_TIP_KIND_INVITE_SENT TipKind = 4
 	// 「录音已中断」，fromMs～toMs 为缺失时段。
 	TipKind_TIP_KIND_INTERRUPTED TipKind = 5
+	// 「第{roundIndex}场面聊总结已生成」：每场只发一次，提醒仍在面聊里的成员（以管理员身份发出，
+	// 和其他 219 不同，计未读并推离线通知，推送文案不含谈话内容）。点击定位到本场结果卡。
+	TipKind_TIP_KIND_SUMMARY_READY TipKind = 6
 )
 
 // Enum value maps for TipKind.
@@ -345,14 +348,16 @@ var (
 		3: "TIP_KIND_RENAMED",
 		4: "TIP_KIND_INVITE_SENT",
 		5: "TIP_KIND_INTERRUPTED",
+		6: "TIP_KIND_SUMMARY_READY",
 	}
 	TipKind_value = map[string]int32{
-		"TIP_KIND_UNSPECIFIED": 0,
-		"TIP_KIND_STARTED":     1,
-		"TIP_KIND_ENDED":       2,
-		"TIP_KIND_RENAMED":     3,
-		"TIP_KIND_INVITE_SENT": 4,
-		"TIP_KIND_INTERRUPTED": 5,
+		"TIP_KIND_UNSPECIFIED":   0,
+		"TIP_KIND_STARTED":       1,
+		"TIP_KIND_ENDED":         2,
+		"TIP_KIND_RENAMED":       3,
+		"TIP_KIND_INVITE_SENT":   4,
+		"TIP_KIND_INTERRUPTED":   5,
+		"TIP_KIND_SUMMARY_READY": 6,
 	}
 )
 
@@ -1619,14 +1624,15 @@ const file_facechat_facechat_proto_rawDesc = "" +
 	"\x0ePOST_STATUS_OK\x10\x02\x12\x1c\n" +
 	"\x18POST_STATUS_INSUFFICIENT\x10\x03\x12#\n" +
 	"\x1fPOST_STATUS_RETRANSCRIBE_FAILED\x10\x04\x12\x1e\n" +
-	"\x1aPOST_STATUS_SUMMARY_FAILED\x10\x05*\x97\x01\n" +
+	"\x1aPOST_STATUS_SUMMARY_FAILED\x10\x05*\xb3\x01\n" +
 	"\aTipKind\x12\x18\n" +
 	"\x14TIP_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10TIP_KIND_STARTED\x10\x01\x12\x12\n" +
 	"\x0eTIP_KIND_ENDED\x10\x02\x12\x14\n" +
 	"\x10TIP_KIND_RENAMED\x10\x03\x12\x18\n" +
 	"\x14TIP_KIND_INVITE_SENT\x10\x04\x12\x18\n" +
-	"\x14TIP_KIND_INTERRUPTED\x10\x05*\xa7\x01\n" +
+	"\x14TIP_KIND_INTERRUPTED\x10\x05\x12\x1a\n" +
+	"\x16TIP_KIND_SUMMARY_READY\x10\x06*\xa7\x01\n" +
 	"\x0eRecordingState\x12\x1f\n" +
 	"\x1bRECORDING_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14RECORDING_STATE_IDLE\x10\x01\x12\x1d\n" +

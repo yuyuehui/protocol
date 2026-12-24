@@ -185,6 +185,9 @@ enum TipKind {
   TIP_KIND_INVITE_SENT = 4;
   // 「录音已中断」，fromMs～toMs 为缺失时段。
   TIP_KIND_INTERRUPTED = 5;
+  // 「第{roundIndex}场面聊总结已生成」：每场只发一次，提醒仍在面聊里的成员（以管理员身份发出，
+  // 和其他 219 不同，计未读并推离线通知，推送文案不含谈话内容）。点击定位到本场结果卡。
+  TIP_KIND_SUMMARY_READY = 6;
 }
 
 message FaceChatTipElem {
