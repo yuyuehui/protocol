@@ -172,6 +172,18 @@ message ScheduleProposalBlock {
   int64 expiresAt = 8;         // 毫秒，过了不能再创建
 }
 
+// 取消定时任务的确认卡：用户在聊天里让员工取消定时任务，im-server 以员工身份发到这个聊天，一条消息一张、只对应一个任务。
+// 不是 Block：旧 SDK 严格解析 215，遇到不认识的块整条都显示不出来。所以 215 里只有一段给旧客户端看的文字，
+// 这张卡以 JSON 放在消息 ex 的 scheduleCancel 里；认得它的客户端画卡片、不显示那段文字。
+// 任务名、时间、发到哪里只是发卡时的样子，状态和能不能操作以 /agent/schedule/get 查到的为准
+message ScheduleCancelCard {
+  string scheduleID = 1;       // 定时任务的 taskID，1–64 字节
+  string name = 2;             // 任务名，1–64 个字符
+  string scheduleText = 3;     // 展示用时间，例如「每天 09:00」，最多 64 个字符
+  string deliveryKind = 4;     // 结果发到：none | single | group
+  string deliveryTargetID = 5; // single 为 userID，group 为群 ID，none 为空
+}
+
 enum InteractionKind {
   INTERACTION_KIND_UNSPECIFIED = 0;
   INTERACTION_KIND_QUESTION = 1;

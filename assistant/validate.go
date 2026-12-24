@@ -84,6 +84,23 @@ func ValidScheduleProposal(p *ScheduleProposalBlock) bool {
 	}
 }
 
+// ValidScheduleCancelCard 取消确认卡的字段形状；任务在不在、谁能停由 im-server 核对
+func ValidScheduleCancelCard(c *ScheduleCancelCard) bool {
+	if c == nil || c.ScheduleID == "" || len(c.ScheduleID) > MaxProposalIDBytes ||
+		!utf8.ValidString(c.Name) || strings.TrimSpace(c.Name) == "" || utf8.RuneCountInString(c.Name) > MaxProposalNameRunes ||
+		!utf8.ValidString(c.ScheduleText) || strings.TrimSpace(c.ScheduleText) == "" || utf8.RuneCountInString(c.ScheduleText) > MaxProposalScheduleRunes {
+		return false
+	}
+	switch c.DeliveryKind {
+	case "none":
+		return c.DeliveryTargetID == ""
+	case "single", "group":
+		return c.DeliveryTargetID != ""
+	default:
+		return false
+	}
+}
+
 // MentionDisplayName 把发送人昵称整理成提醒的显示名：去掉无效编码和控制字符、首尾空白，最多 MaxMentionNameRunes 个字符
 func MentionDisplayName(name string) string {
 	name = strings.Map(func(r rune) rune {
