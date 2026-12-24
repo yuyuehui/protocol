@@ -28,7 +28,8 @@ func (x *CreateGroupReq) Check() error {
 	if x.GroupInfo == nil {
 		return errors.New("groupInfo is empty")
 	}
-	if x.GroupInfo.GroupType > 2 || x.GroupInfo.GroupType < 0 {
+	// 0～2 为普通/超级/工作群，3 为面聊群（只能由 IM 管理员创建，服务端再校验）
+	if x.GroupInfo.GroupType > constant.FaceChatGroup || x.GroupInfo.GroupType < 0 {
 		return errors.New("GroupType is invalid")
 	}
 	if x.OwnerUserID == "" {
