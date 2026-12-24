@@ -5467,16 +5467,19 @@ func (x *ReviewTest) GetStartTime() int64 {
 // 当前用户对这个员工的资格。code 是第一个不满足的条件：
 // 已雇佣的看实例能不能用（已下架照常能用），没雇佣的看能不能雇佣
 type Eligibility struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Usable        bool                   `protobuf:"varint,1,opt,name=usable,proto3" json:"usable"`                              // 已雇佣，实例现在能用
-	Scope         ReleaseScope           `protobuf:"varint,2,opt,name=scope,proto3,enum=openim.agent.ReleaseScope" json:"scope"` // 适用的版本
-	SnapshotID    string                 `protobuf:"bytes,3,opt,name=snapshotID,proto3" json:"snapshotID"`
-	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision"`
-	Code          string                 `protobuf:"bytes,5,opt,name=code,proto3" json:"code"` // ok、deleted、company_disabled、not_listed、disabled、delisted、not_in_scope
-	Message       string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message"`
-	Hired         bool                   `protobuf:"varint,8,opt,name=hired,proto3" json:"hired"` // 已雇佣
-	InstanceID    string                 `protobuf:"bytes,9,opt,name=instanceID,proto3" json:"instanceID"`
-	Hirable       bool                   `protobuf:"varint,10,opt,name=hirable,proto3" json:"hirable"` // 没雇佣，现在能雇佣
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Usable     bool                   `protobuf:"varint,1,opt,name=usable,proto3" json:"usable"`                              // 已雇佣，实例现在能用
+	Scope      ReleaseScope           `protobuf:"varint,2,opt,name=scope,proto3,enum=openim.agent.ReleaseScope" json:"scope"` // 适用的版本
+	SnapshotID string                 `protobuf:"bytes,3,opt,name=snapshotID,proto3" json:"snapshotID"`
+	Revision   int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision"`
+	Code       string                 `protobuf:"bytes,5,opt,name=code,proto3" json:"code"` // ok、deleted、company_disabled、not_listed、disabled、delisted、not_in_scope
+	Message    string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message"`
+	Hired      bool                   `protobuf:"varint,8,opt,name=hired,proto3" json:"hired"` // 已雇佣
+	InstanceID string                 `protobuf:"bytes,9,opt,name=instanceID,proto3" json:"instanceID"`
+	Hirable    bool                   `protobuf:"varint,10,opt,name=hirable,proto3" json:"hirable"` // 没雇佣，现在能雇佣
+	// 已雇佣的 Claw 员工：实例在赛维 Claw 的状态和说明，同 AgentInstance.clawState、clawMessage
+	ClawState     string `protobuf:"bytes,11,opt,name=clawState,proto3" json:"clawState"`
+	ClawMessage   string `protobuf:"bytes,12,opt,name=clawMessage,proto3" json:"clawMessage"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5574,6 +5577,20 @@ func (x *Eligibility) GetHirable() bool {
 	return false
 }
 
+func (x *Eligibility) GetClawState() string {
+	if x != nil {
+		return x.ClawState
+	}
+	return ""
+}
+
+func (x *Eligibility) GetClawMessage() string {
+	if x != nil {
+		return x.ClawMessage
+	}
+	return ""
+}
+
 // 使用者看到的档案，按上架的版本
 type AgentProfile struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
@@ -5592,8 +5609,11 @@ type AgentProfile struct {
 	OwnerIDs           []string               `protobuf:"bytes,13,rep,name=ownerIDs,proto3" json:"ownerIDs"`                            // 负责人，不在可见范围的人也给，方便联系
 	VersionNote        string                 `protobuf:"bytes,14,opt,name=versionNote,proto3" json:"versionNote"`                      // 这个版本的更新说明：提交审核时写的说明，没写为空。员工档案和我的数字员工列表才带
 	Runner             AgentRunner            `protobuf:"varint,15,opt,name=runner,proto3,enum=openim.agent.AgentRunner" json:"runner"` // 由谁运行，市场、员工列表、档案按它加角标
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Claw 员工上架的版本号，Claw 给的（如 v3）；这时 listedAt、versionNote 是这个版本的上架时间、更新说明。
+	// 要多问一次 Claw，只有员工详情（getEligibility）带，列表不带；查不到为空。VeBuddy 员工为空，看 revision
+	Version       string `protobuf:"bytes,16,opt,name=version,proto3" json:"version"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentProfile) Reset() {
@@ -5731,6 +5751,13 @@ func (x *AgentProfile) GetRunner() AgentRunner {
 	return AgentRunner_AGENT_RUNNER_UNSPECIFIED
 }
 
+func (x *AgentProfile) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
 // 档案里的一项能力，不给工具明细和开放字段
 type ProfileCapability struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -5802,18 +5829,23 @@ func (x *ProfileCapability) GetWrites() bool {
 
 // 雇佣实例：每人每个员工一个，有自己的 bot_ 账号，在雇佣人的电脑上以雇佣人身份执行
 type AgentInstance struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InstanceID    string                 `protobuf:"bytes,1,opt,name=instanceID,proto3" json:"instanceID"`
-	AgentID       string                 `protobuf:"bytes,2,opt,name=agentID,proto3" json:"agentID"`
-	HirerID       string                 `protobuf:"bytes,3,opt,name=hirerID,proto3" json:"hirerID"`
-	ImUserID      string                 `protobuf:"bytes,4,opt,name=imUserID,proto3" json:"imUserID"` // 实例的 bot_ 账号，绑好以后才有
-	Status        InstanceStatus         `protobuf:"varint,5,opt,name=status,proto3,enum=openim.agent.InstanceStatus" json:"status"`
-	State         string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state"` // 现在能不能用：ok、preparing、removed、deleted、company_disabled、not_listed、disabled、not_in_scope
-	Message       string                 `protobuf:"bytes,7,opt,name=message,proto3" json:"message"`
-	CreateTime    int64                  `protobuf:"varint,8,opt,name=createTime,proto3" json:"createTime"`
-	UpdateTime    int64                  `protobuf:"varint,9,opt,name=updateTime,proto3" json:"updateTime"`
-	SnapshotID    string                 `protobuf:"bytes,10,opt,name=snapshotID,proto3" json:"snapshotID"` // 现在跟的上架快照
-	Revision      int64                  `protobuf:"varint,11,opt,name=revision,proto3" json:"revision"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	InstanceID string                 `protobuf:"bytes,1,opt,name=instanceID,proto3" json:"instanceID"`
+	AgentID    string                 `protobuf:"bytes,2,opt,name=agentID,proto3" json:"agentID"`
+	HirerID    string                 `protobuf:"bytes,3,opt,name=hirerID,proto3" json:"hirerID"`
+	ImUserID   string                 `protobuf:"bytes,4,opt,name=imUserID,proto3" json:"imUserID"` // 实例的 bot_ 账号，绑好以后才有
+	Status     InstanceStatus         `protobuf:"varint,5,opt,name=status,proto3,enum=openim.agent.InstanceStatus" json:"status"`
+	State      string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state"` // 现在能不能用：ok、preparing、removed、deleted、company_disabled、not_listed、disabled、not_in_scope
+	Message    string                 `protobuf:"bytes,7,opt,name=message,proto3" json:"message"`
+	CreateTime int64                  `protobuf:"varint,8,opt,name=createTime,proto3" json:"createTime"`
+	UpdateTime int64                  `protobuf:"varint,9,opt,name=updateTime,proto3" json:"updateTime"`
+	SnapshotID string                 `protobuf:"bytes,10,opt,name=snapshotID,proto3" json:"snapshotID"` // 现在跟的上架快照
+	Revision   int64                  `protobuf:"varint,11,opt,name=revision,proto3" json:"revision"`
+	// Claw 员工的实例在赛维 Claw 的状态：initializing 初始化中（发第一条消息时完成，照常能发）、upgrading 升级中
+	// （这时发的消息等升级完再处理）、sync_failed 同步失败（发不了）、stopped 已在 Claw 停用（state 同时为 disabled）；
+	// 就绪的、不是 Claw 员工的为空。后端向 Claw 查实例时顺带记下（同一实例 30 秒查一次），可能晚一会儿
+	ClawState     string `protobuf:"bytes,12,opt,name=clawState,proto3" json:"clawState"`
+	ClawMessage   string `protobuf:"bytes,13,opt,name=clawMessage,proto3" json:"clawMessage"` // clawState 的说明，给用户看的文案，后端组装，原样显示；clawState 为空时为空
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5923,6 +5955,20 @@ func (x *AgentInstance) GetRevision() int64 {
 		return x.Revision
 	}
 	return 0
+}
+
+func (x *AgentInstance) GetClawState() string {
+	if x != nil {
+		return x.ClawState
+	}
+	return ""
+}
+
+func (x *AgentInstance) GetClawMessage() string {
+	if x != nil {
+		return x.ClawMessage
+	}
+	return ""
 }
 
 type MyInstance struct {
@@ -22452,7 +22498,7 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\x04mode\x18\x04 \x01(\x0e2\x16.openim.agent.TestModeR\x04mode\x12\x18\n" +
 	"\adutyIDs\x18\x05 \x03(\tR\adutyIDs\x12\x1a\n" +
 	"\btesterID\x18\x06 \x01(\tR\btesterID\x12\x1c\n" +
-	"\tstartTime\x18\a \x01(\x03R\tstartTime\"\xa6\x02\n" +
+	"\tstartTime\x18\a \x01(\x03R\tstartTime\"\xe6\x02\n" +
 	"\vEligibility\x12\x16\n" +
 	"\x06usable\x18\x01 \x01(\bR\x06usable\x120\n" +
 	"\x05scope\x18\x02 \x01(\x0e2\x1a.openim.agent.ReleaseScopeR\x05scope\x12\x1e\n" +
@@ -22467,7 +22513,9 @@ const file_agent_agent_proto_rawDesc = "" +
 	"instanceID\x18\t \x01(\tR\n" +
 	"instanceID\x12\x18\n" +
 	"\ahirable\x18\n" +
-	" \x01(\bR\ahirableJ\x04\b\a\x10\bR\rdisabledLayer\"\x80\x04\n" +
+	" \x01(\bR\ahirable\x12\x1c\n" +
+	"\tclawState\x18\v \x01(\tR\tclawState\x12 \n" +
+	"\vclawMessage\x18\f \x01(\tR\vclawMessageJ\x04\b\a\x10\bR\rdisabledLayer\"\x9a\x04\n" +
 	"\fAgentProfile\x12\x18\n" +
 	"\aagentID\x18\x01 \x01(\tR\aagentID\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -22484,12 +22532,13 @@ const file_agent_agent_proto_rawDesc = "" +
 	"\bgroupUse\x18\f \x01(\bR\bgroupUse\x12\x1a\n" +
 	"\bownerIDs\x18\r \x03(\tR\bownerIDs\x12 \n" +
 	"\vversionNote\x18\x0e \x01(\tR\vversionNote\x121\n" +
-	"\x06runner\x18\x0f \x01(\x0e2\x19.openim.agent.AgentRunnerR\x06runner\"\x8b\x01\n" +
+	"\x06runner\x18\x0f \x01(\x0e2\x19.openim.agent.AgentRunnerR\x06runner\x12\x18\n" +
+	"\aversion\x18\x10 \x01(\tR\aversion\"\x8b\x01\n" +
 	"\x11ProfileCapability\x120\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.openim.agent.CapabilityTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\apurpose\x18\x03 \x01(\tR\apurpose\x12\x16\n" +
-	"\x06writes\x18\x04 \x01(\bR\x06writes\"\xe1\x02\n" +
+	"\x06writes\x18\x04 \x01(\bR\x06writes\"\xa1\x03\n" +
 	"\rAgentInstance\x12\x1e\n" +
 	"\n" +
 	"instanceID\x18\x01 \x01(\tR\n" +
@@ -22510,7 +22559,9 @@ const file_agent_agent_proto_rawDesc = "" +
 	"snapshotID\x18\n" +
 	" \x01(\tR\n" +
 	"snapshotID\x12\x1a\n" +
-	"\brevision\x18\v \x01(\x03R\brevision\"{\n" +
+	"\brevision\x18\v \x01(\x03R\brevision\x12\x1c\n" +
+	"\tclawState\x18\f \x01(\tR\tclawState\x12 \n" +
+	"\vclawMessage\x18\r \x01(\tR\vclawMessage\"{\n" +
 	"\n" +
 	"MyInstance\x127\n" +
 	"\binstance\x18\x01 \x01(\v2\x1b.openim.agent.AgentInstanceR\binstance\x124\n" +

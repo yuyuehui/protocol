@@ -724,6 +724,9 @@ message Eligibility {
   bool hired = 8; // 已雇佣
   string instanceID = 9;
   bool hirable = 10; // 没雇佣，现在能雇佣
+  // 已雇佣的 Claw 员工：实例在赛维 Claw 的状态和说明，同 AgentInstance.clawState、clawMessage
+  string clawState = 11;
+  string clawMessage = 12;
 }
 
 // 使用者看到的档案，按上架的版本
@@ -743,6 +746,9 @@ message AgentProfile {
   repeated string ownerIDs = 13;                // 负责人，不在可见范围的人也给，方便联系
   string versionNote = 14;                      // 这个版本的更新说明：提交审核时写的说明，没写为空。员工档案和我的数字员工列表才带
   AgentRunner runner = 15;                      // 由谁运行，市场、员工列表、档案按它加角标
+  // Claw 员工上架的版本号，Claw 给的（如 v3）；这时 listedAt、versionNote 是这个版本的上架时间、更新说明。
+  // 要多问一次 Claw，只有员工详情（getEligibility）带，列表不带；查不到为空。VeBuddy 员工为空，看 revision
+  string version = 16;
 }
 
 // 档案里的一项能力，不给工具明细和开放字段
@@ -768,6 +774,11 @@ message AgentInstance {
   int64 updateTime = 9;
   string snapshotID = 10; // 现在跟的上架快照
   int64 revision = 11;
+  // Claw 员工的实例在赛维 Claw 的状态：initializing 初始化中（发第一条消息时完成，照常能发）、upgrading 升级中
+  // （这时发的消息等升级完再处理）、sync_failed 同步失败（发不了）、stopped 已在 Claw 停用（state 同时为 disabled）；
+  // 就绪的、不是 Claw 员工的为空。后端向 Claw 查实例时顺带记下（同一实例 30 秒查一次），可能晚一会儿
+  string clawState = 12;
+  string clawMessage = 13; // clawState 的说明，给用户看的文案，后端组装，原样显示；clawState 为空时为空
 }
 
 message MyInstance {
