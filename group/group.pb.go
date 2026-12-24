@@ -1750,8 +1750,11 @@ type InviteUserToGroupReq struct {
 	SendMessage    *bool                  `protobuf:"varint,4,opt,name=sendMessage,proto3,oneof" json:"sendMessage"`
 	// 新成员可见的最近聊天记录条数（不含系统通知）；不传沿用服务端 enableHistoryForNewMembers 配置，0 表示不附带
 	HistoryMsgCount *int32 `protobuf:"varint,5,opt,name=historyMsgCount,proto3,oneof" json:"historyMsgCount"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 仅 IM 管理员可传：以该成员的名义邀请（成员资料 inviterUserID、1509 通知 inviterUser）。
+	// 用于服务账号代用户拉人，如记录面聊接受邀请后由 im-voice 入群。
+	InviterUserID string `protobuf:"bytes,6,opt,name=inviterUserID,proto3" json:"inviterUserID"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InviteUserToGroupReq) Reset() {
@@ -1817,6 +1820,13 @@ func (x *InviteUserToGroupReq) GetHistoryMsgCount() int32 {
 		return *x.HistoryMsgCount
 	}
 	return 0
+}
+
+func (x *InviteUserToGroupReq) GetInviterUserID() string {
+	if x != nil {
+		return x.InviterUserID
+	}
+	return ""
 }
 
 type InviteUserToGroupResp struct {
@@ -4585,13 +4595,14 @@ const file_group_group_proto_rawDesc = "" +
 	"fromUserID\"_\n" +
 	"\x16GetJoinedGroupListResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\rR\x05total\x12/\n" +
-	"\x06groups\x18\x02 \x03(\v2\x17.openim.sdkws.GroupInfoR\x06groups\"\xea\x01\n" +
+	"\x06groups\x18\x02 \x03(\v2\x17.openim.sdkws.GroupInfoR\x06groups\"\x90\x02\n" +
 	"\x14InviteUserToGroupReq\x12\x18\n" +
 	"\agroupID\x18\x01 \x01(\tR\agroupID\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12&\n" +
 	"\x0einvitedUserIDs\x18\x03 \x03(\tR\x0einvitedUserIDs\x12%\n" +
 	"\vsendMessage\x18\x04 \x01(\bH\x00R\vsendMessage\x88\x01\x01\x12-\n" +
-	"\x0fhistoryMsgCount\x18\x05 \x01(\x05H\x01R\x0fhistoryMsgCount\x88\x01\x01B\x0e\n" +
+	"\x0fhistoryMsgCount\x18\x05 \x01(\x05H\x01R\x0fhistoryMsgCount\x88\x01\x01\x12$\n" +
+	"\rinviterUserID\x18\x06 \x01(\tR\rinviterUserIDB\x0e\n" +
 	"\f_sendMessageB\x12\n" +
 	"\x10_historyMsgCount\"\x17\n" +
 	"\x15InviteUserToGroupResp\"q\n" +

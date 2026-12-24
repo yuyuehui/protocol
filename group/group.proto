@@ -177,6 +177,9 @@ message InviteUserToGroupReq {
   optional bool sendMessage = 4;
   // 新成员可见的最近聊天记录条数（不含系统通知）；不传沿用服务端 enableHistoryForNewMembers 配置，0 表示不附带
   optional int32 historyMsgCount = 5;
+  // 仅 IM 管理员可传：以该成员的名义邀请（成员资料 inviterUserID、1509 通知 inviterUser）。
+  // 用于服务账号代用户拉人，如记录面聊接受邀请后由 im-voice 入群。
+  string inviterUserID = 6;
 }
 message InviteUserToGroupResp {}
 
