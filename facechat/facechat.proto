@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// 记录面聊与声纹：消息体、通知体和群扩展字段。接口与规则见 docs/facechat-contract.md。
+// 记录面聊与声纹：消息体、通知体和群扩展字段。接口与渲染规则见 im-voice 仓库 docs/facechat-contract.md。
 // 消息的 content 为下列 Elem 的 JSON（protojson，字段名小驼峰，零值也输出）。
 syntax = "proto3";
 package openim.facechat;
