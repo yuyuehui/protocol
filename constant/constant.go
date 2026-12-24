@@ -62,6 +62,10 @@ const (
 	MeetingInviteCardMessage       = 213 // 群会议邀请卡片消息
 	EmailForwardMessage            = 214 // 邮件转发卡片消息
 	AssistantMessage               = 215 // AI 助手结构化公开消息
+	FaceChatUtterance              = 216 // 记录面聊：一句发言（facechat.FaceChatUtteranceElem，流式编辑）
+	FaceChatInviteCard             = 217 // 记录面聊：邀请卡片（facechat.FaceChatInviteCardElem，单聊下发）
+	FaceChatResultCard             = 218 // 记录面聊：每场结果卡（facechat.FaceChatResultCardElem，状态变化时编辑）
+	FaceChatTip                    = 219 // 记录面聊：灰色系统提示（facechat.FaceChatTipElem，不计未读、不参与总结）
 
 	// SysRelated - 系统相关通知类型
 	NotificationBegin = 1000
@@ -180,6 +184,8 @@ const (
 	EmailChangedNotification            = 2118 // 邮箱变更通知（避开语音转文字与消息编辑通知编号）
 	AssistantStreamNotification         = 2121 // AI 临时正文增量，不持久化
 	AssistantMessageChangedNotification = 2122 // AI 可靠快照变更
+	FaceChatCandidateNotification       = 2123 // 记录面聊：候选发言人变化，仅发创建人，不持久化（facechat.FaceChatCandidateTips）
+	VoiceprintChangedNotification       = 2124 // 声纹状态或授权变更，发本人所有设备，不持久化（facechat.VoiceprintChangedTips）
 	HasReadReceipt                      = 2200 // 已读回执
 
 	// LiveKit会议相关通知 (1800-1899)
@@ -301,6 +307,9 @@ const (
 	NormalGroup  = 0 // 普通群组
 	SuperGroup   = 1 // 超级群组
 	WorkingGroup = 2 // 工作群组
+	// 面聊群：一个记录面聊会话。只能由语音服务（im-voice）加人、移除和改名；新成员可见全部历史。
+	// 群资料 ex 中的 "faceChat" 为 facechat.FaceChatGroupEx。
+	FaceChatGroup = 3
 
 	GroupBaned          = 3 // 群组被封禁
 	GroupBanPrivateChat = 4 // 群组禁止私聊

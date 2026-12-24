@@ -58,6 +58,7 @@ PROTO_NAMES=(
     "workbench"
     "openplatform"
     "agent"
+    "facechat"
 )
 
 for name in "${PROTO_NAMES[@]}"; do

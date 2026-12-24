@@ -1,0 +1,279 @@
+// Copyright © 2026 OpenIM. All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// 记录面聊与声纹：消息体、通知体和群扩展字段。接口与规则见 docs/facechat-contract.md。
+// 消息的 content 为下列 Elem 的 JSON（protojson，字段名小驼峰，零值也输出）。
+syntax = "proto3";
+package openim.facechat;
+option go_package = "github.com/openimsdk/protocol/facechat";
+
+// ---------------------------------------------------------------------------
+// 发言人
+// ---------------------------------------------------------------------------
+
+enum SpeakerKind {
+  SPEAKER_KIND_UNSPECIFIED = 0;
+  // 按声音区分出的编号，显示为「发言人{number}」。
+  SPEAKER_KIND_NUMBERED = 1;
+  // 无法区分归属（抢话、过短等），显示为「未识别发言人」。相同标签不表示同一个人。
+  SPEAKER_KIND_UNIDENTIFIED = 2;
+  // 已署名为 VEVE 用户，显示该用户头像和姓名（name 为署名时的快照，展示以最新资料为准）。
+  SPEAKER_KIND_USER = 3;
+  // 手动输入的名称，如「客户张总」，显示 name。
+  SPEAKER_KIND_CUSTOM = 4;
+}
+
+enum SpeakerSource {
+  SPEAKER_SOURCE_UNSPECIFIED = 0;
+  // 系统按声音自动区分（只会是 NUMBERED 或 UNIDENTIFIED）。
+  SPEAKER_SOURCE_AUTO = 1;
+  // 创建人确认了声纹候选。
+  SPEAKER_SOURCE_CONFIRMED = 2;
+  // 创建人手动改名。
+  SPEAKER_SOURCE_MANUAL = 3;
+}
+
+message Speaker {
+  SpeakerKind kind = 1;
+  // kind = NUMBERED 时有效，本场内从 1 开始。
+  int32 number = 2;
+  // kind = USER 时有效。
+  string userID = 3;
+  // kind = USER（快照）或 CUSTOM 时有效。
+  string name = 4;
+  SpeakerSource source = 5;
+}
+
+// ---------------------------------------------------------------------------
+// 216 FaceChatUtterance：一句发言
+// ---------------------------------------------------------------------------
+
+// 由面聊创建人账号发出。服务端先在第一个转写增量到达时发出（final=false），
+// 之后通过编辑消息（MsgEditNotification 2117）原地更新：
+//   - 流式中间片：Transient=true，只推在线端，不落库；
+//   - 一句定稿：final=true，落库；
+//   - 发言人变化（自动整理、确认、手动改名）：更新 speaker；
+//   - 会后正式文字替换：formal=true，text 换成正式文字。
+// 客户端以 utteranceID 去重，以 startTime 排序展示。
+message FaceChatUtteranceElem {
+  uint32 schemaVersion = 1;
+  string roundID = 2;
+  // 第几场，从 1 开始。
+  int32 roundIndex = 3;
+  string utteranceID = 4;
+  // 相对本场开始（不含暂停）的毫秒偏移。
+  int64 startMs = 5;
+  int64 endMs = 6;
+  // 发言开始的绝对时间（Unix 毫秒），用于显示时间。
+  int64 startTime = 7;
+  string text = 8;
+  // 这一句已定稿（不会再有流式增量）。
+  bool final = 9;
+  // 已替换为会后正式文字。
+  bool formal = 10;
+  // 检测到多人声音重叠。
+  bool overlap = 11;
+  Speaker speaker = 12;
+}
+
+// ---------------------------------------------------------------------------
+// 217 FaceChatInviteCard：邀请卡片
+// ---------------------------------------------------------------------------
+
+enum InviteSource {
+  INVITE_SOURCE_UNSPECIFIED = 0;
+  // 创建人手动选人。
+  INVITE_SOURCE_MANUAL = 1;
+  // 创建人「确认并邀请」声纹候选。
+  INVITE_SOURCE_VOICEPRINT = 2;
+}
+
+// 由邀请人发到与受邀人的单聊。不含任何发言或总结内容。
+// 卡片状态（待接受、已加入、已失效、已被移除）不写在消息里，打开卡片时调接口查询。
+message FaceChatInviteCardElem {
+  uint32 schemaVersion = 1;
+  string inviteID = 2;
+  string groupID = 3;
+  string inviterUserID = 4;
+  // 发出邀请时的面聊名称（快照）。
+  string faceChatName = 5;
+  // 发出邀请时已有的场次数。
+  int32 roundCount = 6;
+  InviteSource source = 7;
+}
+
+// ---------------------------------------------------------------------------
+// 218 FaceChatResultCard：每场结束后的结果卡
+// ---------------------------------------------------------------------------
+
+enum PostStage {
+  POST_STAGE_UNSPECIFIED = 0;
+  // 正在重新转写（卡片显示「正在整理面聊记录」）。
+  POST_STAGE_RETRANSCRIBING = 1;
+  // 正在生成总结和待办。
+  POST_STAGE_SUMMARIZING = 2;
+  // 处理结束（成功、内容不足或失败见 PostStatus）。
+  POST_STAGE_DONE = 3;
+}
+
+enum PostStatus {
+  POST_STATUS_UNSPECIFIED = 0;
+  POST_STATUS_RUNNING = 1;
+  // 总结和待办已生成。
+  POST_STATUS_OK = 2;
+  // 有效内容不足，不生成总结。
+  POST_STATUS_INSUFFICIENT = 3;
+  // 重新转写失败，实时文字保留；创建人可「重新处理」。
+  POST_STATUS_RETRANSCRIBE_FAILED = 4;
+  // 总结生成失败，发言记录保留；创建人可「重新生成」。
+  POST_STATUS_SUMMARY_FAILED = 5;
+}
+
+message FaceChatDocs {
+  // 两份都已保存。
+  bool saved = 1;
+  string summaryDocID = 2;
+  string todoDocID = 3;
+  string summaryDocURL = 4;
+  string todoDocURL = 5;
+  // 重新生成后，已保存的云文档「有更新」（仅创建人可更新）。
+  bool hasUpdate = 6;
+}
+
+// 由面聊创建人账号发出，状态变化时通过编辑消息更新（落库）。
+message FaceChatResultCardElem {
+  uint32 schemaVersion = 1;
+  string roundID = 2;
+  int32 roundIndex = 3;
+  int64 startTime = 4;
+  int64 endTime = 5;
+  // 有效录音时长（不含暂停和中断）。
+  int64 durationMs = 6;
+  PostStage stage = 7;
+  PostStatus status = 8;
+  // 待办条数（status = OK 时有效）。
+  int32 todoCount = 9;
+  // 发言人已修改，可重新生成总结。
+  bool summaryStale = 10;
+  FaceChatDocs docs = 11;
+}
+
+// ---------------------------------------------------------------------------
+// 219 FaceChatTip：灰色居中的系统提示，不参与总结
+// ---------------------------------------------------------------------------
+
+enum TipKind {
+  TIP_KIND_UNSPECIFIED = 0;
+  // 「你开始了记录面聊。智能助手将根据发言生成总结和待办事项。」（每场开头）
+  TIP_KIND_STARTED = 1;
+  // 「面聊已结束」
+  TIP_KIND_ENDED = 2;
+  // 改名。auto=true：「根据面聊记录，修改面聊名称为“{name}”」；否则「{operator}修改面聊名称为“{name}”」。
+  TIP_KIND_RENAMED = 3;
+  // 「你已向{targets}发出面聊邀请」（邀请人视角；其他人按视角改写）。
+  TIP_KIND_INVITE_SENT = 4;
+  // 「录音已中断」，fromMs～toMs 为缺失时段。
+  TIP_KIND_INTERRUPTED = 5;
+}
+
+message FaceChatTipElem {
+  uint32 schemaVersion = 1;
+  TipKind kind = 2;
+  string roundID = 3;
+  int32 roundIndex = 4;
+  string operatorUserID = 5;
+  repeated string targetUserIDs = 6;
+  // RENAMED 时为新名称。
+  string name = 7;
+  bool auto = 8;
+  // INTERRUPTED 时的缺失时段（相对本场开始的毫秒偏移）。
+  int64 fromMs = 9;
+  int64 toMs = 10;
+}
+
+// ---------------------------------------------------------------------------
+// 面聊群扩展字段：群资料 ex 中的 "faceChat" 对象
+// ---------------------------------------------------------------------------
+
+enum RecordingState {
+  RECORDING_STATE_UNSPECIFIED = 0;
+  // 没有进行中的场次。
+  RECORDING_STATE_IDLE = 1;
+  RECORDING_STATE_RECORDING = 2;
+  RECORDING_STATE_PAUSED = 3;
+  // 采集中断，等待创建人恢复或结束。
+  RECORDING_STATE_INTERRUPTED = 4;
+}
+
+// 群资料 ex 形如 {"faceChat": FaceChatGroupEx}。由服务端写入，状态变化时更新群资料，
+// 各端通过群资料变更同步，用于会话列表和会话底部显示录音状态。
+// 面聊群里建群（1501）、群资料变更（1502）、改名（1520）不显示灰色提示，改名提示以 219 为准。
+message FaceChatGroupEx {
+  uint32 schemaVersion = 1;
+  string creatorUserID = 2;
+  RecordingState state = 3;
+  string activeRoundID = 4;
+  int32 activeRoundIndex = 5;
+  int32 roundCount = 6;
+  // 录音时长 = accumulatedMs + (state == RECORDING ? now - resumedAt : 0)。
+  int64 accumulatedMs = 7;
+  int64 resumedAt = 8;
+}
+
+// ---------------------------------------------------------------------------
+// 通知
+// ---------------------------------------------------------------------------
+
+// 2123 FaceChatCandidateNotification：只发给面聊创建人，不落库。
+// 候选有新增、失效或被处理时发送；具体候选通过接口拉取。
+message FaceChatCandidateTips {
+  string groupID = 1;
+  string roundID = 2;
+  // 本场待确认的人数。为 0 时隐藏顶部提示。
+  int32 openCount = 3;
+}
+
+enum VoiceprintStatus {
+  VOICEPRINT_STATUS_UNSPECIFIED = 0;
+  // 未录入。
+  VOICEPRINT_STATUS_NONE = 1;
+  // 已录入。
+  VOICEPRINT_STATUS_ACTIVE = 2;
+  // 删除中。
+  VOICEPRINT_STATUS_DELETING = 3;
+}
+
+enum RecognitionScope {
+  RECOGNITION_SCOPE_UNSPECIFIED = 0;
+  // 不允许识别（默认）。
+  RECOGNITION_SCOPE_NONE = 1;
+  // 仅本人创建、已加入或受邀的面聊。
+  RECOGNITION_SCOPE_JOINED_OR_INVITED = 2;
+  // 同时允许符合条件的同事（同部门或常用联系人）在未邀请我时识别。
+  RECOGNITION_SCOPE_PLUS_COLLEAGUES = 3;
+}
+
+message VoiceprintState {
+  VoiceprintStatus status = 1;
+  // 声纹版本，建立、优化、重录、删除都会增加。
+  int64 version = 2;
+  bool meetingAutoEnroll = 3;
+  RecognitionScope recognitionScope = 4;
+  int64 updatedAt = 5;
+}
+
+// 2124 VoiceprintChangedNotification：发给本人所有设备，不落库。客户端收到后刷新「我的声纹」。
+message VoiceprintChangedTips {
+  VoiceprintState state = 1;
+}
