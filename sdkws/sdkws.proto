@@ -804,6 +804,8 @@ message ScheduleNotificationTips {
   optional ScheduleNotificationRepeatInfo repeatInfo = 28; // 重复规则
   repeated ScheduleNotificationAttendeeInfo attendees = 29; // 参与者列表
   repeated int32 reminders = 30; // 提醒类型列表（可多选）：0=开始时 1=5分钟前 2=15分钟前 3=1小时前 4=1天前
+  optional bool isPrivate = 31;    // 仅参与人可见（私密）
+  optional bool detailHidden = 32; // 本条通知隐藏了详情（私密日程对非参与人，或仅忙闲共享）
 }
 
 //////////////////////conversation/////////////////////

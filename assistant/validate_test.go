@@ -469,3 +469,38 @@ func TestScheduleProposalBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestValidScheduleCancelCard(t *testing.T) {
+	card := func(mutate func(*ScheduleCancelCard)) *ScheduleCancelCard {
+		c := &ScheduleCancelCard{ScheduleID: "s1", Name: "日报", ScheduleText: "每天 09:00", DeliveryKind: "group", DeliveryTargetID: "g1"}
+		if mutate != nil {
+			mutate(c)
+		}
+		return c
+	}
+	for name, c := range map[string]*ScheduleCancelCard{
+		"group":       card(nil),
+		"single":      card(func(c *ScheduleCancelCard) { c.DeliveryKind, c.DeliveryTargetID = "single", "u1" }),
+		"no delivery": card(func(c *ScheduleCancelCard) { c.DeliveryKind, c.DeliveryTargetID = "none", "" }),
+	} {
+		if !ValidScheduleCancelCard(c) {
+			t.Fatalf("%s must be valid", name)
+		}
+	}
+	for name, c := range map[string]*ScheduleCancelCard{
+		"nil":              nil,
+		"no id":            card(func(c *ScheduleCancelCard) { c.ScheduleID = "" }),
+		"long id":          card(func(c *ScheduleCancelCard) { c.ScheduleID = strings.Repeat("x", MaxProposalIDBytes+1) }),
+		"blank name":       card(func(c *ScheduleCancelCard) { c.Name = " " }),
+		"long name":        card(func(c *ScheduleCancelCard) { c.Name = strings.Repeat("长", MaxProposalNameRunes+1) }),
+		"no schedule":      card(func(c *ScheduleCancelCard) { c.ScheduleText = "" }),
+		"long schedule":    card(func(c *ScheduleCancelCard) { c.ScheduleText = strings.Repeat("长", MaxProposalScheduleRunes+1) }),
+		"bad kind":         card(func(c *ScheduleCancelCard) { c.DeliveryKind = "x" }),
+		"no target":        card(func(c *ScheduleCancelCard) { c.DeliveryTargetID = "" }),
+		"none with target": card(func(c *ScheduleCancelCard) { c.DeliveryKind = "none" }),
+	} {
+		if ValidScheduleCancelCard(c) {
+			t.Fatalf("%s must be invalid", name)
+		}
+	}
+}

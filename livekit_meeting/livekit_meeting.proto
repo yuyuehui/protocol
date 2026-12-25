@@ -93,6 +93,8 @@ message MeetingScheduleInfo {
   int64 createTime = 23;                // 创建时间（时间戳）
   int64 updateTime = 24;                // 更新时间（时间戳）
   openim.meeting_room.MeetingRoomInfo roomInfo = 25; // 会议室详细信息（roomID 非空时填充）
+  bool isPrivate = 26;    // 仅参与人可见（私密）
+  bool detailHidden = 27; // 本次返回隐藏了详情（计算字段）：私密会议对非参与人，会议标题为占位文字
 }
 
 // MeetingInfo 会议信息
@@ -537,6 +539,9 @@ message MeetingStatusItem {
   int64 actualEndTime = 6;
   int32 participantCount = 7;
   bool hasRecording = 8;                // 是否有已完成的录制
+  bool isPrivate = 9;                   // 仅参与人可见
+  bool detailHidden = 10;               // 调用人看不到详情：卡片只能展示占位标题和时间
+  string title = 11;                    // 最新标题；detailHidden 时为占位标题
 }
 
 message BatchGetMeetingStatusResp {

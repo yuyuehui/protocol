@@ -404,6 +404,8 @@ type MeetingScheduleInfo struct {
 	CreateTime       int64                         `protobuf:"varint,23,opt,name=createTime,proto3" json:"createTime"`            // 创建时间（时间戳）
 	UpdateTime       int64                         `protobuf:"varint,24,opt,name=updateTime,proto3" json:"updateTime"`            // 更新时间（时间戳）
 	RoomInfo         *meeting_room.MeetingRoomInfo `protobuf:"bytes,25,opt,name=roomInfo,proto3" json:"roomInfo"`                 // 会议室详细信息（roomID 非空时填充）
+	IsPrivate        bool                          `protobuf:"varint,26,opt,name=isPrivate,proto3" json:"isPrivate"`              // 仅参与人可见（私密）
+	DetailHidden     bool                          `protobuf:"varint,27,opt,name=detailHidden,proto3" json:"detailHidden"`        // 本次返回隐藏了详情（计算字段）：私密会议对非参与人，会议标题为占位文字
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -611,6 +613,20 @@ func (x *MeetingScheduleInfo) GetRoomInfo() *meeting_room.MeetingRoomInfo {
 		return x.RoomInfo
 	}
 	return nil
+}
+
+func (x *MeetingScheduleInfo) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
+}
+
+func (x *MeetingScheduleInfo) GetDetailHidden() bool {
+	if x != nil {
+		return x.DetailHidden
+	}
+	return false
 }
 
 // MeetingInfo 会议信息
@@ -4332,7 +4348,10 @@ type MeetingStatusItem struct {
 	ActualStartTime  int64                  `protobuf:"varint,5,opt,name=actualStartTime,proto3" json:"actualStartTime"`
 	ActualEndTime    int64                  `protobuf:"varint,6,opt,name=actualEndTime,proto3" json:"actualEndTime"`
 	ParticipantCount int32                  `protobuf:"varint,7,opt,name=participantCount,proto3" json:"participantCount"`
-	HasRecording     bool                   `protobuf:"varint,8,opt,name=hasRecording,proto3" json:"hasRecording"` // 是否有已完成的录制
+	HasRecording     bool                   `protobuf:"varint,8,opt,name=hasRecording,proto3" json:"hasRecording"`  // 是否有已完成的录制
+	IsPrivate        bool                   `protobuf:"varint,9,opt,name=isPrivate,proto3" json:"isPrivate"`        // 仅参与人可见
+	DetailHidden     bool                   `protobuf:"varint,10,opt,name=detailHidden,proto3" json:"detailHidden"` // 调用人看不到详情：卡片只能展示占位标题和时间
+	Title            string                 `protobuf:"bytes,11,opt,name=title,proto3" json:"title"`                // 最新标题；detailHidden 时为占位标题
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -4421,6 +4440,27 @@ func (x *MeetingStatusItem) GetHasRecording() bool {
 		return x.HasRecording
 	}
 	return false
+}
+
+func (x *MeetingStatusItem) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
+}
+
+func (x *MeetingStatusItem) GetDetailHidden() bool {
+	if x != nil {
+		return x.DetailHidden
+	}
+	return false
+}
+
+func (x *MeetingStatusItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type BatchGetMeetingStatusResp struct {
@@ -5575,7 +5615,7 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\aendDate\x18\x03 \x01(\x03R\aendDate\x12\x1e\n" +
 	"\n" +
 	"daysOfWeek\x18\x04 \x03(\x05R\n" +
-	"daysOfWeek\"\xac\a\n" +
+	"daysOfWeek\"\xee\a\n" +
 	"\x13MeetingScheduleInfo\x12\x1e\n" +
 	"\n" +
 	"scheduleID\x18\x01 \x01(\tR\n" +
@@ -5612,7 +5652,9 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\n" +
 	"updateTime\x18\x18 \x01(\x03R\n" +
 	"updateTime\x12@\n" +
-	"\broomInfo\x18\x19 \x01(\v2$.openim.meeting_room.MeetingRoomInfoR\broomInfo\"\x8b\t\n" +
+	"\broomInfo\x18\x19 \x01(\v2$.openim.meeting_room.MeetingRoomInfoR\broomInfo\x12\x1c\n" +
+	"\tisPrivate\x18\x1a \x01(\bR\tisPrivate\x12\"\n" +
+	"\fdetailHidden\x18\x1b \x01(\bR\fdetailHidden\"\x8b\t\n" +
 	"\vMeetingInfo\x12\x1c\n" +
 	"\tmeetingID\x18\x01 \x01(\tR\tmeetingID\x12$\n" +
 	"\rmeetingNumber\x18\x02 \x01(\tR\rmeetingNumber\x12\x14\n" +
@@ -5910,7 +5952,7 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\x18BatchGetMeetingStatusReq\x12\x1e\n" +
 	"\n" +
 	"meetingIDs\x18\x01 \x03(\tR\n" +
-	"meetingIDs\"\xbb\x02\n" +
+	"meetingIDs\"\x93\x03\n" +
 	"\x11MeetingStatusItem\x12\x1c\n" +
 	"\tmeetingID\x18\x01 \x01(\tR\tmeetingID\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12$\n" +
@@ -5919,7 +5961,11 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\x0factualStartTime\x18\x05 \x01(\x03R\x0factualStartTime\x12$\n" +
 	"\ractualEndTime\x18\x06 \x01(\x03R\ractualEndTime\x12*\n" +
 	"\x10participantCount\x18\a \x01(\x05R\x10participantCount\x12\"\n" +
-	"\fhasRecording\x18\b \x01(\bR\fhasRecording\"\\\n" +
+	"\fhasRecording\x18\b \x01(\bR\fhasRecording\x12\x1c\n" +
+	"\tisPrivate\x18\t \x01(\bR\tisPrivate\x12\"\n" +
+	"\fdetailHidden\x18\n" +
+	" \x01(\bR\fdetailHidden\x12\x14\n" +
+	"\x05title\x18\v \x01(\tR\x05title\"\\\n" +
 	"\x19BatchGetMeetingStatusResp\x12?\n" +
 	"\x05items\x18\x01 \x03(\v2).openim.livekit_meeting.MeetingStatusItemR\x05items\"i\n" +
 	"\x13ShareMeetingCardReq\x12\x1c\n" +
