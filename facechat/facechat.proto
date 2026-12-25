@@ -36,7 +36,7 @@ enum SpeakerKind {
 
 enum SpeakerSource {
   SPEAKER_SOURCE_UNSPECIFIED = 0;
-  // 系统按声音自动区分（只会是 NUMBERED 或 UNIDENTIFIED）。
+  // 系统自动署名：按声音区分时为 NUMBERED 或 UNIDENTIFIED；声纹匹配到面聊创建人本人时直接为 USER。
   SPEAKER_SOURCE_AUTO = 1;
   // 创建人确认了声纹候选。
   SPEAKER_SOURCE_CONFIRMED = 2;
@@ -119,9 +119,9 @@ message FaceChatInviteCardElem {
 
 enum PostStage {
   POST_STAGE_UNSPECIFIED = 0;
-  // 正在重新转写（卡片显示「正在整理面聊记录」）。
+  // 已不再下发（处理中统一为 SUMMARIZING）；老数据按 SUMMARIZING 显示。
   POST_STAGE_RETRANSCRIBING = 1;
-  // 正在生成总结和待办。
+  // 处理中（卡片显示「正在生成面聊总结和待办清单…」），包括重新转写和生成总结。
   POST_STAGE_SUMMARIZING = 2;
   // 处理结束（成功、内容不足或失败见 PostStatus）。
   POST_STAGE_DONE = 3;
@@ -134,9 +134,9 @@ enum PostStatus {
   POST_STATUS_OK = 2;
   // 有效内容不足，不生成总结。
   POST_STATUS_INSUFFICIENT = 3;
-  // 重新转写失败，实时文字保留；创建人可「重新处理」。
+  // 已不再下发（重新转写失败时保留实时文字继续生成总结）；老数据按 SUMMARY_FAILED 显示。
   POST_STATUS_RETRANSCRIBE_FAILED = 4;
-  // 总结生成失败，发言记录保留；创建人可「重新生成」。
+  // 总结生成失败，发言记录保留，不提供重试按钮。
   POST_STATUS_SUMMARY_FAILED = 5;
 }
 
@@ -164,7 +164,7 @@ message FaceChatResultCardElem {
   PostStatus status = 8;
   // 待办条数（status = OK 时有效）。
   int32 todoCount = 9;
-  // 发言人已修改，可重新生成总结。
+  // 发言人已修改，可重新生成总结（只在 status = OK 时出现，创建人可「重新生成两份文档」）。
   bool summaryStale = 10;
   FaceChatDocs docs = 11;
 }
@@ -257,6 +257,7 @@ enum VoiceprintStatus {
   VOICEPRINT_STATUS_DELETING = 3;
 }
 
+// 已废弃：面聊识别范围已取消，客户端忽略。
 enum RecognitionScope {
   RECOGNITION_SCOPE_UNSPECIFIED = 0;
   // 不允许识别（默认）。
@@ -271,7 +272,9 @@ message VoiceprintState {
   VoiceprintStatus status = 1;
   // 声纹版本，建立、优化、重录、删除都会增加。
   int64 version = 2;
+  // 会议自动录入和优化声纹，默认开启；删除声纹后关闭。
   bool meetingAutoEnroll = 3;
+  // 已废弃，不再使用。
   RecognitionScope recognitionScope = 4;
   int64 updatedAt = 5;
 }

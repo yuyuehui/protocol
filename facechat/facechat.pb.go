@@ -101,7 +101,7 @@ type SpeakerSource int32
 
 const (
 	SpeakerSource_SPEAKER_SOURCE_UNSPECIFIED SpeakerSource = 0
-	// 系统按声音自动区分（只会是 NUMBERED 或 UNIDENTIFIED）。
+	// 系统自动署名：按声音区分时为 NUMBERED 或 UNIDENTIFIED；声纹匹配到面聊创建人本人时直接为 USER。
 	SpeakerSource_SPEAKER_SOURCE_AUTO SpeakerSource = 1
 	// 创建人确认了声纹候选。
 	SpeakerSource_SPEAKER_SOURCE_CONFIRMED SpeakerSource = 2
@@ -207,9 +207,9 @@ type PostStage int32
 
 const (
 	PostStage_POST_STAGE_UNSPECIFIED PostStage = 0
-	// 正在重新转写（卡片显示「正在整理面聊记录」）。
+	// 已不再下发（处理中统一为 SUMMARIZING）；老数据按 SUMMARIZING 显示。
 	PostStage_POST_STAGE_RETRANSCRIBING PostStage = 1
-	// 正在生成总结和待办。
+	// 处理中（卡片显示「正在生成面聊总结和待办清单…」），包括重新转写和生成总结。
 	PostStage_POST_STAGE_SUMMARIZING PostStage = 2
 	// 处理结束（成功、内容不足或失败见 PostStatus）。
 	PostStage_POST_STAGE_DONE PostStage = 3
@@ -267,9 +267,9 @@ const (
 	PostStatus_POST_STATUS_OK PostStatus = 2
 	// 有效内容不足，不生成总结。
 	PostStatus_POST_STATUS_INSUFFICIENT PostStatus = 3
-	// 重新转写失败，实时文字保留；创建人可「重新处理」。
+	// 已不再下发（重新转写失败时保留实时文字继续生成总结）；老数据按 SUMMARY_FAILED 显示。
 	PostStatus_POST_STATUS_RETRANSCRIBE_FAILED PostStatus = 4
-	// 总结生成失败，发言记录保留；创建人可「重新生成」。
+	// 总结生成失败，发言记录保留，不提供重试按钮。
 	PostStatus_POST_STATUS_SUMMARY_FAILED PostStatus = 5
 )
 
@@ -500,6 +500,7 @@ func (VoiceprintStatus) EnumDescriptor() ([]byte, []int) {
 	return file_facechat_facechat_proto_rawDescGZIP(), []int{7}
 }
 
+// 已废弃：面聊识别范围已取消，客户端忽略。
 type RecognitionScope int32
 
 const (
@@ -976,7 +977,7 @@ type FaceChatResultCardElem struct {
 	Status     PostStatus `protobuf:"varint,8,opt,name=status,proto3,enum=openim.facechat.PostStatus" json:"status"`
 	// 待办条数（status = OK 时有效）。
 	TodoCount int32 `protobuf:"varint,9,opt,name=todoCount,proto3" json:"todoCount"`
-	// 发言人已修改，可重新生成总结。
+	// 发言人已修改，可重新生成总结（只在 status = OK 时出现，创建人可「重新生成两份文档」）。
 	SummaryStale  bool          `protobuf:"varint,10,opt,name=summaryStale,proto3" json:"summaryStale"`
 	Docs          *FaceChatDocs `protobuf:"bytes,11,opt,name=docs,proto3" json:"docs"`
 	unknownFields protoimpl.UnknownFields
@@ -1379,12 +1380,14 @@ type VoiceprintState struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Status VoiceprintStatus       `protobuf:"varint,1,opt,name=status,proto3,enum=openim.facechat.VoiceprintStatus" json:"status"`
 	// 声纹版本，建立、优化、重录、删除都会增加。
-	Version           int64            `protobuf:"varint,2,opt,name=version,proto3" json:"version"`
-	MeetingAutoEnroll bool             `protobuf:"varint,3,opt,name=meetingAutoEnroll,proto3" json:"meetingAutoEnroll"`
-	RecognitionScope  RecognitionScope `protobuf:"varint,4,opt,name=recognitionScope,proto3,enum=openim.facechat.RecognitionScope" json:"recognitionScope"`
-	UpdatedAt         int64            `protobuf:"varint,5,opt,name=updatedAt,proto3" json:"updatedAt"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version"`
+	// 会议自动录入和优化声纹，默认开启；删除声纹后关闭。
+	MeetingAutoEnroll bool `protobuf:"varint,3,opt,name=meetingAutoEnroll,proto3" json:"meetingAutoEnroll"`
+	// 已废弃，不再使用。
+	RecognitionScope RecognitionScope `protobuf:"varint,4,opt,name=recognitionScope,proto3,enum=openim.facechat.RecognitionScope" json:"recognitionScope"`
+	UpdatedAt        int64            `protobuf:"varint,5,opt,name=updatedAt,proto3" json:"updatedAt"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *VoiceprintState) Reset() {
