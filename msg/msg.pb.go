@@ -4591,6 +4591,178 @@ func (x *GetMessagePageResp) GetPage() *MessageWindowPage {
 	return nil
 }
 
+// 会话内检索服务端历史消息（聊天记录面板的全部/媒体/文件/链接）。
+// 只在用户的可读范围内查找，按 seq 从新到旧分页；只读，不推进同步游标或已读位置。
+// 关键词只对消息原文做不区分大小写的粗筛，客户端按解析后的字段再精确过滤。
+type SearchConversationMsgReq struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	UserID         string                 `protobuf:"bytes,1,opt,name=userID,proto3" json:"userID"`
+	ConversationID string                 `protobuf:"bytes,2,opt,name=conversationID,proto3" json:"conversationID"`
+	// 要查找的消息类型，必填，1-64 个
+	ContentTypes []int32 `protobuf:"varint,3,rep,packed,name=contentTypes,proto3" json:"contentTypes"`
+	// 关键词，可选，最多 5 个，每个最多 100 个字符
+	Keywords []string `protobuf:"bytes,4,rep,name=keywords,proto3" json:"keywords"`
+	// 关键词匹配方式：0 任意一个，1 全部
+	KeywordMatchType int32 `protobuf:"varint,5,opt,name=keywordMatchType,proto3" json:"keywordMatchType"`
+	// 发送人，可选，最多 100 个
+	SenderUserIDs []string `protobuf:"bytes,6,rep,name=senderUserIDs,proto3" json:"senderUserIDs"`
+	// 只查 seq 小于 cursor 的消息；0 表示从最新一条开始
+	Cursor int64 `protobuf:"varint,7,opt,name=cursor,proto3" json:"cursor"`
+	// 本页最多返回的消息数，取值 1-100
+	Limit         int32 `protobuf:"varint,8,opt,name=limit,proto3" json:"limit"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchConversationMsgReq) Reset() {
+	*x = SearchConversationMsgReq{}
+	mi := &file_msg_msg_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchConversationMsgReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchConversationMsgReq) ProtoMessage() {}
+
+func (x *SearchConversationMsgReq) ProtoReflect() protoreflect.Message {
+	mi := &file_msg_msg_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchConversationMsgReq.ProtoReflect.Descriptor instead.
+func (*SearchConversationMsgReq) Descriptor() ([]byte, []int) {
+	return file_msg_msg_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *SearchConversationMsgReq) GetUserID() string {
+	if x != nil {
+		return x.UserID
+	}
+	return ""
+}
+
+func (x *SearchConversationMsgReq) GetConversationID() string {
+	if x != nil {
+		return x.ConversationID
+	}
+	return ""
+}
+
+func (x *SearchConversationMsgReq) GetContentTypes() []int32 {
+	if x != nil {
+		return x.ContentTypes
+	}
+	return nil
+}
+
+func (x *SearchConversationMsgReq) GetKeywords() []string {
+	if x != nil {
+		return x.Keywords
+	}
+	return nil
+}
+
+func (x *SearchConversationMsgReq) GetKeywordMatchType() int32 {
+	if x != nil {
+		return x.KeywordMatchType
+	}
+	return 0
+}
+
+func (x *SearchConversationMsgReq) GetSenderUserIDs() []string {
+	if x != nil {
+		return x.SenderUserIDs
+	}
+	return nil
+}
+
+func (x *SearchConversationMsgReq) GetCursor() int64 {
+	if x != nil {
+		return x.Cursor
+	}
+	return 0
+}
+
+func (x *SearchConversationMsgReq) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SearchConversationMsgResp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 命中的消息，seq 从大到小；删除、撤回的不返回
+	Msgs []*sdkws.MsgData `protobuf:"bytes,1,rep,name=msgs,proto3" json:"msgs"`
+	// 下一页传入的游标：本次已查过 seq >= cursor 的部分。一页可能少于 limit 甚至为空，isEnd 为 false 时继续查
+	Cursor int64 `protobuf:"varint,2,opt,name=cursor,proto3" json:"cursor"`
+	// 已查到用户可读范围的最早处
+	IsEnd         bool `protobuf:"varint,3,opt,name=isEnd,proto3" json:"isEnd"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchConversationMsgResp) Reset() {
+	*x = SearchConversationMsgResp{}
+	mi := &file_msg_msg_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchConversationMsgResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchConversationMsgResp) ProtoMessage() {}
+
+func (x *SearchConversationMsgResp) ProtoReflect() protoreflect.Message {
+	mi := &file_msg_msg_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchConversationMsgResp.ProtoReflect.Descriptor instead.
+func (*SearchConversationMsgResp) Descriptor() ([]byte, []int) {
+	return file_msg_msg_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *SearchConversationMsgResp) GetMsgs() []*sdkws.MsgData {
+	if x != nil {
+		return x.Msgs
+	}
+	return nil
+}
+
+func (x *SearchConversationMsgResp) GetCursor() int64 {
+	if x != nil {
+		return x.Cursor
+	}
+	return 0
+}
+
+func (x *SearchConversationMsgResp) GetIsEnd() bool {
+	if x != nil {
+		return x.IsEnd
+	}
+	return false
+}
+
 type GetActiveConversationReq struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ConversationIDs []string               `protobuf:"bytes,1,rep,name=conversationIDs,proto3" json:"conversationIDs"`
@@ -4601,7 +4773,7 @@ type GetActiveConversationReq struct {
 
 func (x *GetActiveConversationReq) Reset() {
 	*x = GetActiveConversationReq{}
-	mi := &file_msg_msg_proto_msgTypes[80]
+	mi := &file_msg_msg_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4613,7 +4785,7 @@ func (x *GetActiveConversationReq) String() string {
 func (*GetActiveConversationReq) ProtoMessage() {}
 
 func (x *GetActiveConversationReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[80]
+	mi := &file_msg_msg_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4626,7 +4798,7 @@ func (x *GetActiveConversationReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveConversationReq.ProtoReflect.Descriptor instead.
 func (*GetActiveConversationReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{80}
+	return file_msg_msg_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *GetActiveConversationReq) GetConversationIDs() []string {
@@ -4654,7 +4826,7 @@ type ActiveConversation struct {
 
 func (x *ActiveConversation) Reset() {
 	*x = ActiveConversation{}
-	mi := &file_msg_msg_proto_msgTypes[81]
+	mi := &file_msg_msg_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4666,7 +4838,7 @@ func (x *ActiveConversation) String() string {
 func (*ActiveConversation) ProtoMessage() {}
 
 func (x *ActiveConversation) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[81]
+	mi := &file_msg_msg_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4679,7 +4851,7 @@ func (x *ActiveConversation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveConversation.ProtoReflect.Descriptor instead.
 func (*ActiveConversation) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{81}
+	return file_msg_msg_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ActiveConversation) GetConversationID() string {
@@ -4712,7 +4884,7 @@ type GetActiveConversationResp struct {
 
 func (x *GetActiveConversationResp) Reset() {
 	*x = GetActiveConversationResp{}
-	mi := &file_msg_msg_proto_msgTypes[82]
+	mi := &file_msg_msg_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4724,7 +4896,7 @@ func (x *GetActiveConversationResp) String() string {
 func (*GetActiveConversationResp) ProtoMessage() {}
 
 func (x *GetActiveConversationResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[82]
+	mi := &file_msg_msg_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4737,7 +4909,7 @@ func (x *GetActiveConversationResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveConversationResp.ProtoReflect.Descriptor instead.
 func (*GetActiveConversationResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{82}
+	return file_msg_msg_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *GetActiveConversationResp) GetConversations() []*ActiveConversation {
@@ -4758,7 +4930,7 @@ type SetUserConversationMaxSeqReq struct {
 
 func (x *SetUserConversationMaxSeqReq) Reset() {
 	*x = SetUserConversationMaxSeqReq{}
-	mi := &file_msg_msg_proto_msgTypes[83]
+	mi := &file_msg_msg_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4770,7 +4942,7 @@ func (x *SetUserConversationMaxSeqReq) String() string {
 func (*SetUserConversationMaxSeqReq) ProtoMessage() {}
 
 func (x *SetUserConversationMaxSeqReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[83]
+	mi := &file_msg_msg_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4783,7 +4955,7 @@ func (x *SetUserConversationMaxSeqReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserConversationMaxSeqReq.ProtoReflect.Descriptor instead.
 func (*SetUserConversationMaxSeqReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{83}
+	return file_msg_msg_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SetUserConversationMaxSeqReq) GetConversationID() string {
@@ -4815,7 +4987,7 @@ type SetUserConversationMaxSeqResp struct {
 
 func (x *SetUserConversationMaxSeqResp) Reset() {
 	*x = SetUserConversationMaxSeqResp{}
-	mi := &file_msg_msg_proto_msgTypes[84]
+	mi := &file_msg_msg_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4827,7 +4999,7 @@ func (x *SetUserConversationMaxSeqResp) String() string {
 func (*SetUserConversationMaxSeqResp) ProtoMessage() {}
 
 func (x *SetUserConversationMaxSeqResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[84]
+	mi := &file_msg_msg_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4840,7 +5012,7 @@ func (x *SetUserConversationMaxSeqResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserConversationMaxSeqResp.ProtoReflect.Descriptor instead.
 func (*SetUserConversationMaxSeqResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{84}
+	return file_msg_msg_proto_rawDescGZIP(), []int{86}
 }
 
 type SetUserConversationMinSeqReq struct {
@@ -4854,7 +5026,7 @@ type SetUserConversationMinSeqReq struct {
 
 func (x *SetUserConversationMinSeqReq) Reset() {
 	*x = SetUserConversationMinSeqReq{}
-	mi := &file_msg_msg_proto_msgTypes[85]
+	mi := &file_msg_msg_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4866,7 +5038,7 @@ func (x *SetUserConversationMinSeqReq) String() string {
 func (*SetUserConversationMinSeqReq) ProtoMessage() {}
 
 func (x *SetUserConversationMinSeqReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[85]
+	mi := &file_msg_msg_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4879,7 +5051,7 @@ func (x *SetUserConversationMinSeqReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserConversationMinSeqReq.ProtoReflect.Descriptor instead.
 func (*SetUserConversationMinSeqReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{85}
+	return file_msg_msg_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *SetUserConversationMinSeqReq) GetConversationID() string {
@@ -4911,7 +5083,7 @@ type SetUserConversationMinSeqResp struct {
 
 func (x *SetUserConversationMinSeqResp) Reset() {
 	*x = SetUserConversationMinSeqResp{}
-	mi := &file_msg_msg_proto_msgTypes[86]
+	mi := &file_msg_msg_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4923,7 +5095,7 @@ func (x *SetUserConversationMinSeqResp) String() string {
 func (*SetUserConversationMinSeqResp) ProtoMessage() {}
 
 func (x *SetUserConversationMinSeqResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[86]
+	mi := &file_msg_msg_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4936,7 +5108,7 @@ func (x *SetUserConversationMinSeqResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserConversationMinSeqResp.ProtoReflect.Descriptor instead.
 func (*SetUserConversationMinSeqResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{86}
+	return file_msg_msg_proto_rawDescGZIP(), []int{88}
 }
 
 type GetLastMessageSeqByTimeReq struct {
@@ -4949,7 +5121,7 @@ type GetLastMessageSeqByTimeReq struct {
 
 func (x *GetLastMessageSeqByTimeReq) Reset() {
 	*x = GetLastMessageSeqByTimeReq{}
-	mi := &file_msg_msg_proto_msgTypes[87]
+	mi := &file_msg_msg_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4961,7 +5133,7 @@ func (x *GetLastMessageSeqByTimeReq) String() string {
 func (*GetLastMessageSeqByTimeReq) ProtoMessage() {}
 
 func (x *GetLastMessageSeqByTimeReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[87]
+	mi := &file_msg_msg_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4974,7 +5146,7 @@ func (x *GetLastMessageSeqByTimeReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLastMessageSeqByTimeReq.ProtoReflect.Descriptor instead.
 func (*GetLastMessageSeqByTimeReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{87}
+	return file_msg_msg_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetLastMessageSeqByTimeReq) GetConversationID() string {
@@ -5000,7 +5172,7 @@ type GetLastMessageSeqByTimeResp struct {
 
 func (x *GetLastMessageSeqByTimeResp) Reset() {
 	*x = GetLastMessageSeqByTimeResp{}
-	mi := &file_msg_msg_proto_msgTypes[88]
+	mi := &file_msg_msg_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5012,7 +5184,7 @@ func (x *GetLastMessageSeqByTimeResp) String() string {
 func (*GetLastMessageSeqByTimeResp) ProtoMessage() {}
 
 func (x *GetLastMessageSeqByTimeResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[88]
+	mi := &file_msg_msg_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5025,7 +5197,7 @@ func (x *GetLastMessageSeqByTimeResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLastMessageSeqByTimeResp.ProtoReflect.Descriptor instead.
 func (*GetLastMessageSeqByTimeResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{88}
+	return file_msg_msg_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *GetLastMessageSeqByTimeResp) GetSeq() int64 {
@@ -5045,7 +5217,7 @@ type GetLastMessageReq struct {
 
 func (x *GetLastMessageReq) Reset() {
 	*x = GetLastMessageReq{}
-	mi := &file_msg_msg_proto_msgTypes[89]
+	mi := &file_msg_msg_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5057,7 +5229,7 @@ func (x *GetLastMessageReq) String() string {
 func (*GetLastMessageReq) ProtoMessage() {}
 
 func (x *GetLastMessageReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[89]
+	mi := &file_msg_msg_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5070,7 +5242,7 @@ func (x *GetLastMessageReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLastMessageReq.ProtoReflect.Descriptor instead.
 func (*GetLastMessageReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{89}
+	return file_msg_msg_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *GetLastMessageReq) GetUserID() string {
@@ -5096,7 +5268,7 @@ type GetLastMessageResp struct {
 
 func (x *GetLastMessageResp) Reset() {
 	*x = GetLastMessageResp{}
-	mi := &file_msg_msg_proto_msgTypes[90]
+	mi := &file_msg_msg_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5108,7 +5280,7 @@ func (x *GetLastMessageResp) String() string {
 func (*GetLastMessageResp) ProtoMessage() {}
 
 func (x *GetLastMessageResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[90]
+	mi := &file_msg_msg_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5121,7 +5293,7 @@ func (x *GetLastMessageResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLastMessageResp.ProtoReflect.Descriptor instead.
 func (*GetLastMessageResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{90}
+	return file_msg_msg_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *GetLastMessageResp) GetMsgs() map[string]*sdkws.MsgData {
@@ -5145,7 +5317,7 @@ type LikeMsgReq struct {
 
 func (x *LikeMsgReq) Reset() {
 	*x = LikeMsgReq{}
-	mi := &file_msg_msg_proto_msgTypes[91]
+	mi := &file_msg_msg_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5157,7 +5329,7 @@ func (x *LikeMsgReq) String() string {
 func (*LikeMsgReq) ProtoMessage() {}
 
 func (x *LikeMsgReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[91]
+	mi := &file_msg_msg_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5170,7 +5342,7 @@ func (x *LikeMsgReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LikeMsgReq.ProtoReflect.Descriptor instead.
 func (*LikeMsgReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{91}
+	return file_msg_msg_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *LikeMsgReq) GetConversationID() string {
@@ -5229,7 +5401,7 @@ type LikeMsgResp struct {
 
 func (x *LikeMsgResp) Reset() {
 	*x = LikeMsgResp{}
-	mi := &file_msg_msg_proto_msgTypes[92]
+	mi := &file_msg_msg_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5241,7 +5413,7 @@ func (x *LikeMsgResp) String() string {
 func (*LikeMsgResp) ProtoMessage() {}
 
 func (x *LikeMsgResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[92]
+	mi := &file_msg_msg_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5254,7 +5426,7 @@ func (x *LikeMsgResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LikeMsgResp.ProtoReflect.Descriptor instead.
 func (*LikeMsgResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{92}
+	return file_msg_msg_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *LikeMsgResp) GetFullLikeInfo() *sdkws.LikeInfo {
@@ -5303,7 +5475,7 @@ type FavoriteMessage struct {
 
 func (x *FavoriteMessage) Reset() {
 	*x = FavoriteMessage{}
-	mi := &file_msg_msg_proto_msgTypes[93]
+	mi := &file_msg_msg_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5315,7 +5487,7 @@ func (x *FavoriteMessage) String() string {
 func (*FavoriteMessage) ProtoMessage() {}
 
 func (x *FavoriteMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[93]
+	mi := &file_msg_msg_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5328,7 +5500,7 @@ func (x *FavoriteMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FavoriteMessage.ProtoReflect.Descriptor instead.
 func (*FavoriteMessage) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{93}
+	return file_msg_msg_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *FavoriteMessage) GetId() string {
@@ -5519,7 +5691,7 @@ type AddFavoriteReq struct {
 
 func (x *AddFavoriteReq) Reset() {
 	*x = AddFavoriteReq{}
-	mi := &file_msg_msg_proto_msgTypes[94]
+	mi := &file_msg_msg_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5531,7 +5703,7 @@ func (x *AddFavoriteReq) String() string {
 func (*AddFavoriteReq) ProtoMessage() {}
 
 func (x *AddFavoriteReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[94]
+	mi := &file_msg_msg_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5544,7 +5716,7 @@ func (x *AddFavoriteReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddFavoriteReq.ProtoReflect.Descriptor instead.
 func (*AddFavoriteReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{94}
+	return file_msg_msg_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *AddFavoriteReq) GetConversationID() string {
@@ -5676,7 +5848,7 @@ type AddFavoriteResp struct {
 
 func (x *AddFavoriteResp) Reset() {
 	*x = AddFavoriteResp{}
-	mi := &file_msg_msg_proto_msgTypes[95]
+	mi := &file_msg_msg_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5688,7 +5860,7 @@ func (x *AddFavoriteResp) String() string {
 func (*AddFavoriteResp) ProtoMessage() {}
 
 func (x *AddFavoriteResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[95]
+	mi := &file_msg_msg_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5701,7 +5873,7 @@ func (x *AddFavoriteResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddFavoriteResp.ProtoReflect.Descriptor instead.
 func (*AddFavoriteResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{95}
+	return file_msg_msg_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *AddFavoriteResp) GetFavoriteID() string {
@@ -5721,7 +5893,7 @@ type DeleteFavoriteReq struct {
 
 func (x *DeleteFavoriteReq) Reset() {
 	*x = DeleteFavoriteReq{}
-	mi := &file_msg_msg_proto_msgTypes[96]
+	mi := &file_msg_msg_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5733,7 +5905,7 @@ func (x *DeleteFavoriteReq) String() string {
 func (*DeleteFavoriteReq) ProtoMessage() {}
 
 func (x *DeleteFavoriteReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[96]
+	mi := &file_msg_msg_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5746,7 +5918,7 @@ func (x *DeleteFavoriteReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFavoriteReq.ProtoReflect.Descriptor instead.
 func (*DeleteFavoriteReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{96}
+	return file_msg_msg_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *DeleteFavoriteReq) GetFavoriteID() string {
@@ -5765,7 +5937,7 @@ type DeleteFavoriteResp struct {
 
 func (x *DeleteFavoriteResp) Reset() {
 	*x = DeleteFavoriteResp{}
-	mi := &file_msg_msg_proto_msgTypes[97]
+	mi := &file_msg_msg_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5777,7 +5949,7 @@ func (x *DeleteFavoriteResp) String() string {
 func (*DeleteFavoriteResp) ProtoMessage() {}
 
 func (x *DeleteFavoriteResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[97]
+	mi := &file_msg_msg_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5790,7 +5962,7 @@ func (x *DeleteFavoriteResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFavoriteResp.ProtoReflect.Descriptor instead.
 func (*DeleteFavoriteResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{97}
+	return file_msg_msg_proto_rawDescGZIP(), []int{99}
 }
 
 // GetFavoriteListReq 获取收藏列表请求
@@ -5809,7 +5981,7 @@ type GetFavoriteListReq struct {
 
 func (x *GetFavoriteListReq) Reset() {
 	*x = GetFavoriteListReq{}
-	mi := &file_msg_msg_proto_msgTypes[98]
+	mi := &file_msg_msg_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5821,7 +5993,7 @@ func (x *GetFavoriteListReq) String() string {
 func (*GetFavoriteListReq) ProtoMessage() {}
 
 func (x *GetFavoriteListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[98]
+	mi := &file_msg_msg_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5834,7 +6006,7 @@ func (x *GetFavoriteListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFavoriteListReq.ProtoReflect.Descriptor instead.
 func (*GetFavoriteListReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{98}
+	return file_msg_msg_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *GetFavoriteListReq) GetFavoriteType() int32 {
@@ -5897,7 +6069,7 @@ type GetFavoriteListResp struct {
 
 func (x *GetFavoriteListResp) Reset() {
 	*x = GetFavoriteListResp{}
-	mi := &file_msg_msg_proto_msgTypes[99]
+	mi := &file_msg_msg_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5909,7 +6081,7 @@ func (x *GetFavoriteListResp) String() string {
 func (*GetFavoriteListResp) ProtoMessage() {}
 
 func (x *GetFavoriteListResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[99]
+	mi := &file_msg_msg_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5922,7 +6094,7 @@ func (x *GetFavoriteListResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFavoriteListResp.ProtoReflect.Descriptor instead.
 func (*GetFavoriteListResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{99}
+	return file_msg_msg_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *GetFavoriteListResp) GetFavorites() []*FavoriteMessage {
@@ -5950,7 +6122,7 @@ type UpdateFavoriteReq struct {
 
 func (x *UpdateFavoriteReq) Reset() {
 	*x = UpdateFavoriteReq{}
-	mi := &file_msg_msg_proto_msgTypes[100]
+	mi := &file_msg_msg_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5962,7 +6134,7 @@ func (x *UpdateFavoriteReq) String() string {
 func (*UpdateFavoriteReq) ProtoMessage() {}
 
 func (x *UpdateFavoriteReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[100]
+	mi := &file_msg_msg_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5975,7 +6147,7 @@ func (x *UpdateFavoriteReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateFavoriteReq.ProtoReflect.Descriptor instead.
 func (*UpdateFavoriteReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{100}
+	return file_msg_msg_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *UpdateFavoriteReq) GetFavoriteID() string {
@@ -6001,7 +6173,7 @@ type UpdateFavoriteResp struct {
 
 func (x *UpdateFavoriteResp) Reset() {
 	*x = UpdateFavoriteResp{}
-	mi := &file_msg_msg_proto_msgTypes[101]
+	mi := &file_msg_msg_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6013,7 +6185,7 @@ func (x *UpdateFavoriteResp) String() string {
 func (*UpdateFavoriteResp) ProtoMessage() {}
 
 func (x *UpdateFavoriteResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[101]
+	mi := &file_msg_msg_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6026,7 +6198,7 @@ func (x *UpdateFavoriteResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateFavoriteResp.ProtoReflect.Descriptor instead.
 func (*UpdateFavoriteResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{101}
+	return file_msg_msg_proto_rawDescGZIP(), []int{103}
 }
 
 // 群消息已读成员信息
@@ -6044,7 +6216,7 @@ type GroupMsgReadUser struct {
 
 func (x *GroupMsgReadUser) Reset() {
 	*x = GroupMsgReadUser{}
-	mi := &file_msg_msg_proto_msgTypes[102]
+	mi := &file_msg_msg_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6056,7 +6228,7 @@ func (x *GroupMsgReadUser) String() string {
 func (*GroupMsgReadUser) ProtoMessage() {}
 
 func (x *GroupMsgReadUser) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[102]
+	mi := &file_msg_msg_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6069,7 +6241,7 @@ func (x *GroupMsgReadUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupMsgReadUser.ProtoReflect.Descriptor instead.
 func (*GroupMsgReadUser) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{102}
+	return file_msg_msg_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *GroupMsgReadUser) GetUserID() string {
@@ -6129,7 +6301,7 @@ type GetGroupMessageReaderListReq struct {
 
 func (x *GetGroupMessageReaderListReq) Reset() {
 	*x = GetGroupMessageReaderListReq{}
-	mi := &file_msg_msg_proto_msgTypes[103]
+	mi := &file_msg_msg_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6141,7 +6313,7 @@ func (x *GetGroupMessageReaderListReq) String() string {
 func (*GetGroupMessageReaderListReq) ProtoMessage() {}
 
 func (x *GetGroupMessageReaderListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[103]
+	mi := &file_msg_msg_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6154,7 +6326,7 @@ func (x *GetGroupMessageReaderListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupMessageReaderListReq.ProtoReflect.Descriptor instead.
 func (*GetGroupMessageReaderListReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{103}
+	return file_msg_msg_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *GetGroupMessageReaderListReq) GetConversationID() string {
@@ -6213,7 +6385,7 @@ type GetGroupMessageReaderListResp struct {
 
 func (x *GetGroupMessageReaderListResp) Reset() {
 	*x = GetGroupMessageReaderListResp{}
-	mi := &file_msg_msg_proto_msgTypes[104]
+	mi := &file_msg_msg_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6225,7 +6397,7 @@ func (x *GetGroupMessageReaderListResp) String() string {
 func (*GetGroupMessageReaderListResp) ProtoMessage() {}
 
 func (x *GetGroupMessageReaderListResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[104]
+	mi := &file_msg_msg_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6238,7 +6410,7 @@ func (x *GetGroupMessageReaderListResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupMessageReaderListResp.ProtoReflect.Descriptor instead.
 func (*GetGroupMessageReaderListResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{104}
+	return file_msg_msg_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *GetGroupMessageReaderListResp) GetHasReadCount() int32 {
@@ -6288,7 +6460,7 @@ type PinMessageReq struct {
 
 func (x *PinMessageReq) Reset() {
 	*x = PinMessageReq{}
-	mi := &file_msg_msg_proto_msgTypes[105]
+	mi := &file_msg_msg_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6300,7 +6472,7 @@ func (x *PinMessageReq) String() string {
 func (*PinMessageReq) ProtoMessage() {}
 
 func (x *PinMessageReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[105]
+	mi := &file_msg_msg_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6313,7 +6485,7 @@ func (x *PinMessageReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMessageReq.ProtoReflect.Descriptor instead.
 func (*PinMessageReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{105}
+	return file_msg_msg_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *PinMessageReq) GetGroupID() string {
@@ -6347,7 +6519,7 @@ type PinMessageResp struct {
 
 func (x *PinMessageResp) Reset() {
 	*x = PinMessageResp{}
-	mi := &file_msg_msg_proto_msgTypes[106]
+	mi := &file_msg_msg_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6359,7 +6531,7 @@ func (x *PinMessageResp) String() string {
 func (*PinMessageResp) ProtoMessage() {}
 
 func (x *PinMessageResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[106]
+	mi := &file_msg_msg_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6372,7 +6544,7 @@ func (x *PinMessageResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMessageResp.ProtoReflect.Descriptor instead.
 func (*PinMessageResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{106}
+	return file_msg_msg_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *PinMessageResp) GetChanged() bool {
@@ -6402,7 +6574,7 @@ type UnpinMessageReq struct {
 
 func (x *UnpinMessageReq) Reset() {
 	*x = UnpinMessageReq{}
-	mi := &file_msg_msg_proto_msgTypes[107]
+	mi := &file_msg_msg_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6414,7 +6586,7 @@ func (x *UnpinMessageReq) String() string {
 func (*UnpinMessageReq) ProtoMessage() {}
 
 func (x *UnpinMessageReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[107]
+	mi := &file_msg_msg_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6427,7 +6599,7 @@ func (x *UnpinMessageReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMessageReq.ProtoReflect.Descriptor instead.
 func (*UnpinMessageReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{107}
+	return file_msg_msg_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *UnpinMessageReq) GetGroupID() string {
@@ -6468,7 +6640,7 @@ type UnpinMessageResp struct {
 
 func (x *UnpinMessageResp) Reset() {
 	*x = UnpinMessageResp{}
-	mi := &file_msg_msg_proto_msgTypes[108]
+	mi := &file_msg_msg_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6480,7 +6652,7 @@ func (x *UnpinMessageResp) String() string {
 func (*UnpinMessageResp) ProtoMessage() {}
 
 func (x *UnpinMessageResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[108]
+	mi := &file_msg_msg_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6493,7 +6665,7 @@ func (x *UnpinMessageResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMessageResp.ProtoReflect.Descriptor instead.
 func (*UnpinMessageResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{108}
+	return file_msg_msg_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *UnpinMessageResp) GetChanged() bool {
@@ -6522,7 +6694,7 @@ type SetPinnedMessageHiddenReq struct {
 
 func (x *SetPinnedMessageHiddenReq) Reset() {
 	*x = SetPinnedMessageHiddenReq{}
-	mi := &file_msg_msg_proto_msgTypes[109]
+	mi := &file_msg_msg_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6534,7 +6706,7 @@ func (x *SetPinnedMessageHiddenReq) String() string {
 func (*SetPinnedMessageHiddenReq) ProtoMessage() {}
 
 func (x *SetPinnedMessageHiddenReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[109]
+	mi := &file_msg_msg_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6547,7 +6719,7 @@ func (x *SetPinnedMessageHiddenReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPinnedMessageHiddenReq.ProtoReflect.Descriptor instead.
 func (*SetPinnedMessageHiddenReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{109}
+	return file_msg_msg_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *SetPinnedMessageHiddenReq) GetGroupID() string {
@@ -6583,7 +6755,7 @@ type SetPinnedMessageHiddenResp struct {
 
 func (x *SetPinnedMessageHiddenResp) Reset() {
 	*x = SetPinnedMessageHiddenResp{}
-	mi := &file_msg_msg_proto_msgTypes[110]
+	mi := &file_msg_msg_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6595,7 +6767,7 @@ func (x *SetPinnedMessageHiddenResp) String() string {
 func (*SetPinnedMessageHiddenResp) ProtoMessage() {}
 
 func (x *SetPinnedMessageHiddenResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[110]
+	mi := &file_msg_msg_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6608,7 +6780,7 @@ func (x *SetPinnedMessageHiddenResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPinnedMessageHiddenResp.ProtoReflect.Descriptor instead.
 func (*SetPinnedMessageHiddenResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{110}
+	return file_msg_msg_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *SetPinnedMessageHiddenResp) GetChanged() bool {
@@ -6650,7 +6822,7 @@ type GetPinnedMessageListReq struct {
 
 func (x *GetPinnedMessageListReq) Reset() {
 	*x = GetPinnedMessageListReq{}
-	mi := &file_msg_msg_proto_msgTypes[111]
+	mi := &file_msg_msg_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6662,7 +6834,7 @@ func (x *GetPinnedMessageListReq) String() string {
 func (*GetPinnedMessageListReq) ProtoMessage() {}
 
 func (x *GetPinnedMessageListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[111]
+	mi := &file_msg_msg_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6675,7 +6847,7 @@ func (x *GetPinnedMessageListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPinnedMessageListReq.ProtoReflect.Descriptor instead.
 func (*GetPinnedMessageListReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{111}
+	return file_msg_msg_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *GetPinnedMessageListReq) GetGroupID() string {
@@ -6717,7 +6889,7 @@ type PinnedMessage struct {
 
 func (x *PinnedMessage) Reset() {
 	*x = PinnedMessage{}
-	mi := &file_msg_msg_proto_msgTypes[112]
+	mi := &file_msg_msg_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6729,7 +6901,7 @@ func (x *PinnedMessage) String() string {
 func (*PinnedMessage) ProtoMessage() {}
 
 func (x *PinnedMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[112]
+	mi := &file_msg_msg_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6742,7 +6914,7 @@ func (x *PinnedMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinnedMessage.ProtoReflect.Descriptor instead.
 func (*PinnedMessage) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{112}
+	return file_msg_msg_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *PinnedMessage) GetConversationID() string {
@@ -6825,7 +6997,7 @@ type GetPinnedMessageListResp struct {
 
 func (x *GetPinnedMessageListResp) Reset() {
 	*x = GetPinnedMessageListResp{}
-	mi := &file_msg_msg_proto_msgTypes[113]
+	mi := &file_msg_msg_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6837,7 +7009,7 @@ func (x *GetPinnedMessageListResp) String() string {
 func (*GetPinnedMessageListResp) ProtoMessage() {}
 
 func (x *GetPinnedMessageListResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[113]
+	mi := &file_msg_msg_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6850,7 +7022,7 @@ func (x *GetPinnedMessageListResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPinnedMessageListResp.ProtoReflect.Descriptor instead.
 func (*GetPinnedMessageListResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{113}
+	return file_msg_msg_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *GetPinnedMessageListResp) GetPinnedMsgs() []*PinnedMessage {
@@ -6880,7 +7052,7 @@ type MarkMsgReq struct {
 
 func (x *MarkMsgReq) Reset() {
 	*x = MarkMsgReq{}
-	mi := &file_msg_msg_proto_msgTypes[114]
+	mi := &file_msg_msg_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6892,7 +7064,7 @@ func (x *MarkMsgReq) String() string {
 func (*MarkMsgReq) ProtoMessage() {}
 
 func (x *MarkMsgReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[114]
+	mi := &file_msg_msg_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6905,7 +7077,7 @@ func (x *MarkMsgReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMsgReq.ProtoReflect.Descriptor instead.
 func (*MarkMsgReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{114}
+	return file_msg_msg_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *MarkMsgReq) GetConversationID() string {
@@ -6946,7 +7118,7 @@ type MarkMsgResp struct {
 
 func (x *MarkMsgResp) Reset() {
 	*x = MarkMsgResp{}
-	mi := &file_msg_msg_proto_msgTypes[115]
+	mi := &file_msg_msg_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6958,7 +7130,7 @@ func (x *MarkMsgResp) String() string {
 func (*MarkMsgResp) ProtoMessage() {}
 
 func (x *MarkMsgResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[115]
+	mi := &file_msg_msg_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6971,7 +7143,7 @@ func (x *MarkMsgResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMsgResp.ProtoReflect.Descriptor instead.
 func (*MarkMsgResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{115}
+	return file_msg_msg_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *MarkMsgResp) GetSuccess() bool {
@@ -6993,7 +7165,7 @@ type UnmarkMsgReq struct {
 
 func (x *UnmarkMsgReq) Reset() {
 	*x = UnmarkMsgReq{}
-	mi := &file_msg_msg_proto_msgTypes[116]
+	mi := &file_msg_msg_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7005,7 +7177,7 @@ func (x *UnmarkMsgReq) String() string {
 func (*UnmarkMsgReq) ProtoMessage() {}
 
 func (x *UnmarkMsgReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[116]
+	mi := &file_msg_msg_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7018,7 +7190,7 @@ func (x *UnmarkMsgReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnmarkMsgReq.ProtoReflect.Descriptor instead.
 func (*UnmarkMsgReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{116}
+	return file_msg_msg_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *UnmarkMsgReq) GetConversationID() string {
@@ -7052,7 +7224,7 @@ type UnmarkMsgResp struct {
 
 func (x *UnmarkMsgResp) Reset() {
 	*x = UnmarkMsgResp{}
-	mi := &file_msg_msg_proto_msgTypes[117]
+	mi := &file_msg_msg_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7064,7 +7236,7 @@ func (x *UnmarkMsgResp) String() string {
 func (*UnmarkMsgResp) ProtoMessage() {}
 
 func (x *UnmarkMsgResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[117]
+	mi := &file_msg_msg_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7077,7 +7249,7 @@ func (x *UnmarkMsgResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnmarkMsgResp.ProtoReflect.Descriptor instead.
 func (*UnmarkMsgResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{117}
+	return file_msg_msg_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *UnmarkMsgResp) GetSuccess() bool {
@@ -7109,7 +7281,7 @@ type MarkedMsgDetail struct {
 
 func (x *MarkedMsgDetail) Reset() {
 	*x = MarkedMsgDetail{}
-	mi := &file_msg_msg_proto_msgTypes[118]
+	mi := &file_msg_msg_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7121,7 +7293,7 @@ func (x *MarkedMsgDetail) String() string {
 func (*MarkedMsgDetail) ProtoMessage() {}
 
 func (x *MarkedMsgDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[118]
+	mi := &file_msg_msg_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7134,7 +7306,7 @@ func (x *MarkedMsgDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkedMsgDetail.ProtoReflect.Descriptor instead.
 func (*MarkedMsgDetail) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{118}
+	return file_msg_msg_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *MarkedMsgDetail) GetConversationID() string {
@@ -7245,7 +7417,7 @@ type GetMarkedMsgListReq struct {
 
 func (x *GetMarkedMsgListReq) Reset() {
 	*x = GetMarkedMsgListReq{}
-	mi := &file_msg_msg_proto_msgTypes[119]
+	mi := &file_msg_msg_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7257,7 +7429,7 @@ func (x *GetMarkedMsgListReq) String() string {
 func (*GetMarkedMsgListReq) ProtoMessage() {}
 
 func (x *GetMarkedMsgListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[119]
+	mi := &file_msg_msg_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7270,7 +7442,7 @@ func (x *GetMarkedMsgListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMarkedMsgListReq.ProtoReflect.Descriptor instead.
 func (*GetMarkedMsgListReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{119}
+	return file_msg_msg_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *GetMarkedMsgListReq) GetConversationID() string {
@@ -7333,7 +7505,7 @@ type GetMarkedMsgListResp struct {
 
 func (x *GetMarkedMsgListResp) Reset() {
 	*x = GetMarkedMsgListResp{}
-	mi := &file_msg_msg_proto_msgTypes[120]
+	mi := &file_msg_msg_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7345,7 +7517,7 @@ func (x *GetMarkedMsgListResp) String() string {
 func (*GetMarkedMsgListResp) ProtoMessage() {}
 
 func (x *GetMarkedMsgListResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[120]
+	mi := &file_msg_msg_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7358,7 +7530,7 @@ func (x *GetMarkedMsgListResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMarkedMsgListResp.ProtoReflect.Descriptor instead.
 func (*GetMarkedMsgListResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{120}
+	return file_msg_msg_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *GetMarkedMsgListResp) GetMarkedMsgs() []*MarkedMsgDetail {
@@ -7409,7 +7581,7 @@ type SummaryRecord struct {
 
 func (x *SummaryRecord) Reset() {
 	*x = SummaryRecord{}
-	mi := &file_msg_msg_proto_msgTypes[121]
+	mi := &file_msg_msg_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7421,7 +7593,7 @@ func (x *SummaryRecord) String() string {
 func (*SummaryRecord) ProtoMessage() {}
 
 func (x *SummaryRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[121]
+	mi := &file_msg_msg_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7434,7 +7606,7 @@ func (x *SummaryRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummaryRecord.ProtoReflect.Descriptor instead.
 func (*SummaryRecord) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{121}
+	return file_msg_msg_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *SummaryRecord) GetSummaryID() string {
@@ -7641,7 +7813,7 @@ type CreateSummaryRecordReq struct {
 
 func (x *CreateSummaryRecordReq) Reset() {
 	*x = CreateSummaryRecordReq{}
-	mi := &file_msg_msg_proto_msgTypes[122]
+	mi := &file_msg_msg_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7653,7 +7825,7 @@ func (x *CreateSummaryRecordReq) String() string {
 func (*CreateSummaryRecordReq) ProtoMessage() {}
 
 func (x *CreateSummaryRecordReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[122]
+	mi := &file_msg_msg_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7666,7 +7838,7 @@ func (x *CreateSummaryRecordReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSummaryRecordReq.ProtoReflect.Descriptor instead.
 func (*CreateSummaryRecordReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{122}
+	return file_msg_msg_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *CreateSummaryRecordReq) GetSummaryID() string {
@@ -7819,7 +7991,7 @@ type CreateSummaryRecordResp struct {
 
 func (x *CreateSummaryRecordResp) Reset() {
 	*x = CreateSummaryRecordResp{}
-	mi := &file_msg_msg_proto_msgTypes[123]
+	mi := &file_msg_msg_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7831,7 +8003,7 @@ func (x *CreateSummaryRecordResp) String() string {
 func (*CreateSummaryRecordResp) ProtoMessage() {}
 
 func (x *CreateSummaryRecordResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[123]
+	mi := &file_msg_msg_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7844,7 +8016,7 @@ func (x *CreateSummaryRecordResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSummaryRecordResp.ProtoReflect.Descriptor instead.
 func (*CreateSummaryRecordResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{123}
+	return file_msg_msg_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *CreateSummaryRecordResp) GetSummaryID() string {
@@ -7865,7 +8037,7 @@ type DeleteSummaryRecordReq struct {
 
 func (x *DeleteSummaryRecordReq) Reset() {
 	*x = DeleteSummaryRecordReq{}
-	mi := &file_msg_msg_proto_msgTypes[124]
+	mi := &file_msg_msg_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7877,7 +8049,7 @@ func (x *DeleteSummaryRecordReq) String() string {
 func (*DeleteSummaryRecordReq) ProtoMessage() {}
 
 func (x *DeleteSummaryRecordReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[124]
+	mi := &file_msg_msg_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7890,7 +8062,7 @@ func (x *DeleteSummaryRecordReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSummaryRecordReq.ProtoReflect.Descriptor instead.
 func (*DeleteSummaryRecordReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{124}
+	return file_msg_msg_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *DeleteSummaryRecordReq) GetSummaryID() string {
@@ -7916,7 +8088,7 @@ type DeleteSummaryRecordResp struct {
 
 func (x *DeleteSummaryRecordResp) Reset() {
 	*x = DeleteSummaryRecordResp{}
-	mi := &file_msg_msg_proto_msgTypes[125]
+	mi := &file_msg_msg_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7928,7 +8100,7 @@ func (x *DeleteSummaryRecordResp) String() string {
 func (*DeleteSummaryRecordResp) ProtoMessage() {}
 
 func (x *DeleteSummaryRecordResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[125]
+	mi := &file_msg_msg_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7941,7 +8113,7 @@ func (x *DeleteSummaryRecordResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSummaryRecordResp.ProtoReflect.Descriptor instead.
 func (*DeleteSummaryRecordResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{125}
+	return file_msg_msg_proto_rawDescGZIP(), []int{127}
 }
 
 // 获取总结记录列表请求
@@ -7958,7 +8130,7 @@ type GetSummaryRecordListReq struct {
 
 func (x *GetSummaryRecordListReq) Reset() {
 	*x = GetSummaryRecordListReq{}
-	mi := &file_msg_msg_proto_msgTypes[126]
+	mi := &file_msg_msg_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7970,7 +8142,7 @@ func (x *GetSummaryRecordListReq) String() string {
 func (*GetSummaryRecordListReq) ProtoMessage() {}
 
 func (x *GetSummaryRecordListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[126]
+	mi := &file_msg_msg_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7983,7 +8155,7 @@ func (x *GetSummaryRecordListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSummaryRecordListReq.ProtoReflect.Descriptor instead.
 func (*GetSummaryRecordListReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{126}
+	return file_msg_msg_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *GetSummaryRecordListReq) GetConversationID() string {
@@ -8032,7 +8204,7 @@ type GetSummaryRecordListResp struct {
 
 func (x *GetSummaryRecordListResp) Reset() {
 	*x = GetSummaryRecordListResp{}
-	mi := &file_msg_msg_proto_msgTypes[127]
+	mi := &file_msg_msg_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8044,7 +8216,7 @@ func (x *GetSummaryRecordListResp) String() string {
 func (*GetSummaryRecordListResp) ProtoMessage() {}
 
 func (x *GetSummaryRecordListResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[127]
+	mi := &file_msg_msg_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8057,7 +8229,7 @@ func (x *GetSummaryRecordListResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSummaryRecordListResp.ProtoReflect.Descriptor instead.
 func (*GetSummaryRecordListResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{127}
+	return file_msg_msg_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *GetSummaryRecordListResp) GetRecords() []*SummaryRecord {
@@ -8084,7 +8256,7 @@ type GetSummaryRecordReq struct {
 
 func (x *GetSummaryRecordReq) Reset() {
 	*x = GetSummaryRecordReq{}
-	mi := &file_msg_msg_proto_msgTypes[128]
+	mi := &file_msg_msg_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8096,7 +8268,7 @@ func (x *GetSummaryRecordReq) String() string {
 func (*GetSummaryRecordReq) ProtoMessage() {}
 
 func (x *GetSummaryRecordReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[128]
+	mi := &file_msg_msg_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8109,7 +8281,7 @@ func (x *GetSummaryRecordReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSummaryRecordReq.ProtoReflect.Descriptor instead.
 func (*GetSummaryRecordReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{128}
+	return file_msg_msg_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *GetSummaryRecordReq) GetSummaryID() string {
@@ -8129,7 +8301,7 @@ type GetSummaryRecordResp struct {
 
 func (x *GetSummaryRecordResp) Reset() {
 	*x = GetSummaryRecordResp{}
-	mi := &file_msg_msg_proto_msgTypes[129]
+	mi := &file_msg_msg_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8141,7 +8313,7 @@ func (x *GetSummaryRecordResp) String() string {
 func (*GetSummaryRecordResp) ProtoMessage() {}
 
 func (x *GetSummaryRecordResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[129]
+	mi := &file_msg_msg_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8154,7 +8326,7 @@ func (x *GetSummaryRecordResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSummaryRecordResp.ProtoReflect.Descriptor instead.
 func (*GetSummaryRecordResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{129}
+	return file_msg_msg_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *GetSummaryRecordResp) GetRecord() *SummaryRecord {
@@ -8175,7 +8347,7 @@ type SetSummaryFavoriteReq struct {
 
 func (x *SetSummaryFavoriteReq) Reset() {
 	*x = SetSummaryFavoriteReq{}
-	mi := &file_msg_msg_proto_msgTypes[130]
+	mi := &file_msg_msg_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8187,7 +8359,7 @@ func (x *SetSummaryFavoriteReq) String() string {
 func (*SetSummaryFavoriteReq) ProtoMessage() {}
 
 func (x *SetSummaryFavoriteReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[130]
+	mi := &file_msg_msg_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8200,7 +8372,7 @@ func (x *SetSummaryFavoriteReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSummaryFavoriteReq.ProtoReflect.Descriptor instead.
 func (*SetSummaryFavoriteReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{130}
+	return file_msg_msg_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *SetSummaryFavoriteReq) GetSummaryID() string {
@@ -8226,7 +8398,7 @@ type SetSummaryFavoriteResp struct {
 
 func (x *SetSummaryFavoriteResp) Reset() {
 	*x = SetSummaryFavoriteResp{}
-	mi := &file_msg_msg_proto_msgTypes[131]
+	mi := &file_msg_msg_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8238,7 +8410,7 @@ func (x *SetSummaryFavoriteResp) String() string {
 func (*SetSummaryFavoriteResp) ProtoMessage() {}
 
 func (x *SetSummaryFavoriteResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[131]
+	mi := &file_msg_msg_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8251,7 +8423,7 @@ func (x *SetSummaryFavoriteResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSummaryFavoriteResp.ProtoReflect.Descriptor instead.
 func (*SetSummaryFavoriteResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{131}
+	return file_msg_msg_proto_rawDescGZIP(), []int{133}
 }
 
 // 发布总结（将草稿状态改为已发布）
@@ -8264,7 +8436,7 @@ type PublishSummaryReq struct {
 
 func (x *PublishSummaryReq) Reset() {
 	*x = PublishSummaryReq{}
-	mi := &file_msg_msg_proto_msgTypes[132]
+	mi := &file_msg_msg_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8276,7 +8448,7 @@ func (x *PublishSummaryReq) String() string {
 func (*PublishSummaryReq) ProtoMessage() {}
 
 func (x *PublishSummaryReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[132]
+	mi := &file_msg_msg_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8289,7 +8461,7 @@ func (x *PublishSummaryReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishSummaryReq.ProtoReflect.Descriptor instead.
 func (*PublishSummaryReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{132}
+	return file_msg_msg_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *PublishSummaryReq) GetSummaryID() string {
@@ -8308,7 +8480,7 @@ type PublishSummaryResp struct {
 
 func (x *PublishSummaryResp) Reset() {
 	*x = PublishSummaryResp{}
-	mi := &file_msg_msg_proto_msgTypes[133]
+	mi := &file_msg_msg_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8320,7 +8492,7 @@ func (x *PublishSummaryResp) String() string {
 func (*PublishSummaryResp) ProtoMessage() {}
 
 func (x *PublishSummaryResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[133]
+	mi := &file_msg_msg_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8333,7 +8505,7 @@ func (x *PublishSummaryResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishSummaryResp.ProtoReflect.Descriptor instead.
 func (*PublishSummaryResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{133}
+	return file_msg_msg_proto_rawDescGZIP(), []int{135}
 }
 
 // 同步总结记录请求（用于从服务端同步）
@@ -8347,7 +8519,7 @@ type SyncSummaryRecordsReq struct {
 
 func (x *SyncSummaryRecordsReq) Reset() {
 	*x = SyncSummaryRecordsReq{}
-	mi := &file_msg_msg_proto_msgTypes[134]
+	mi := &file_msg_msg_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8359,7 +8531,7 @@ func (x *SyncSummaryRecordsReq) String() string {
 func (*SyncSummaryRecordsReq) ProtoMessage() {}
 
 func (x *SyncSummaryRecordsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[134]
+	mi := &file_msg_msg_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8372,7 +8544,7 @@ func (x *SyncSummaryRecordsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSummaryRecordsReq.ProtoReflect.Descriptor instead.
 func (*SyncSummaryRecordsReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{134}
+	return file_msg_msg_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *SyncSummaryRecordsReq) GetConversationID() string {
@@ -8401,7 +8573,7 @@ type SyncSummaryRecordsResp struct {
 
 func (x *SyncSummaryRecordsResp) Reset() {
 	*x = SyncSummaryRecordsResp{}
-	mi := &file_msg_msg_proto_msgTypes[135]
+	mi := &file_msg_msg_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8413,7 +8585,7 @@ func (x *SyncSummaryRecordsResp) String() string {
 func (*SyncSummaryRecordsResp) ProtoMessage() {}
 
 func (x *SyncSummaryRecordsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[135]
+	mi := &file_msg_msg_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8426,7 +8598,7 @@ func (x *SyncSummaryRecordsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSummaryRecordsResp.ProtoReflect.Descriptor instead.
 func (*SyncSummaryRecordsResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{135}
+	return file_msg_msg_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *SyncSummaryRecordsResp) GetRecords() []*SummaryRecord {
@@ -8463,7 +8635,7 @@ type SetSpeechToTextReq struct {
 
 func (x *SetSpeechToTextReq) Reset() {
 	*x = SetSpeechToTextReq{}
-	mi := &file_msg_msg_proto_msgTypes[136]
+	mi := &file_msg_msg_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8475,7 +8647,7 @@ func (x *SetSpeechToTextReq) String() string {
 func (*SetSpeechToTextReq) ProtoMessage() {}
 
 func (x *SetSpeechToTextReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[136]
+	mi := &file_msg_msg_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8488,7 +8660,7 @@ func (x *SetSpeechToTextReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechToTextReq.ProtoReflect.Descriptor instead.
 func (*SetSpeechToTextReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{136}
+	return file_msg_msg_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *SetSpeechToTextReq) GetConversationID() string {
@@ -8528,7 +8700,7 @@ type SetSpeechToTextResp struct {
 
 func (x *SetSpeechToTextResp) Reset() {
 	*x = SetSpeechToTextResp{}
-	mi := &file_msg_msg_proto_msgTypes[137]
+	mi := &file_msg_msg_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8540,7 +8712,7 @@ func (x *SetSpeechToTextResp) String() string {
 func (*SetSpeechToTextResp) ProtoMessage() {}
 
 func (x *SetSpeechToTextResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[137]
+	mi := &file_msg_msg_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8553,7 +8725,7 @@ func (x *SetSpeechToTextResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechToTextResp.ProtoReflect.Descriptor instead.
 func (*SetSpeechToTextResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{137}
+	return file_msg_msg_proto_rawDescGZIP(), []int{139}
 }
 
 // 设置语音转文字隐藏状态请求
@@ -8568,7 +8740,7 @@ type SetSpeechToTextHiddenReq struct {
 
 func (x *SetSpeechToTextHiddenReq) Reset() {
 	*x = SetSpeechToTextHiddenReq{}
-	mi := &file_msg_msg_proto_msgTypes[138]
+	mi := &file_msg_msg_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8580,7 +8752,7 @@ func (x *SetSpeechToTextHiddenReq) String() string {
 func (*SetSpeechToTextHiddenReq) ProtoMessage() {}
 
 func (x *SetSpeechToTextHiddenReq) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[138]
+	mi := &file_msg_msg_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8593,7 +8765,7 @@ func (x *SetSpeechToTextHiddenReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechToTextHiddenReq.ProtoReflect.Descriptor instead.
 func (*SetSpeechToTextHiddenReq) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{138}
+	return file_msg_msg_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *SetSpeechToTextHiddenReq) GetConversationID() string {
@@ -8626,7 +8798,7 @@ type SetSpeechToTextHiddenResp struct {
 
 func (x *SetSpeechToTextHiddenResp) Reset() {
 	*x = SetSpeechToTextHiddenResp{}
-	mi := &file_msg_msg_proto_msgTypes[139]
+	mi := &file_msg_msg_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8638,7 +8810,7 @@ func (x *SetSpeechToTextHiddenResp) String() string {
 func (*SetSpeechToTextHiddenResp) ProtoMessage() {}
 
 func (x *SetSpeechToTextHiddenResp) ProtoReflect() protoreflect.Message {
-	mi := &file_msg_msg_proto_msgTypes[139]
+	mi := &file_msg_msg_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8651,7 +8823,7 @@ func (x *SetSpeechToTextHiddenResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechToTextHiddenResp.ProtoReflect.Descriptor instead.
 func (*SetSpeechToTextHiddenResp) Descriptor() ([]byte, []int) {
-	return file_msg_msg_proto_rawDescGZIP(), []int{139}
+	return file_msg_msg_proto_rawDescGZIP(), []int{141}
 }
 
 var File_msg_msg_proto protoreflect.FileDescriptor
@@ -8983,7 +9155,20 @@ const file_msg_msg_proto_rawDesc = "" +
 	"\x06cursor\x18\x04 \x01(\x03R\x06cursor\x12\x14\n" +
 	"\x05limit\x18\x05 \x01(\x05R\x05limit\"G\n" +
 	"\x12GetMessagePageResp\x121\n" +
-	"\x04page\x18\x01 \x01(\v2\x1d.openim.msg.MessageWindowPageR\x04page\"Z\n" +
+	"\x04page\x18\x01 \x01(\v2\x1d.openim.msg.MessageWindowPageR\x04page\"\x9a\x02\n" +
+	"\x18SearchConversationMsgReq\x12\x16\n" +
+	"\x06userID\x18\x01 \x01(\tR\x06userID\x12&\n" +
+	"\x0econversationID\x18\x02 \x01(\tR\x0econversationID\x12\"\n" +
+	"\fcontentTypes\x18\x03 \x03(\x05R\fcontentTypes\x12\x1a\n" +
+	"\bkeywords\x18\x04 \x03(\tR\bkeywords\x12*\n" +
+	"\x10keywordMatchType\x18\x05 \x01(\x05R\x10keywordMatchType\x12$\n" +
+	"\rsenderUserIDs\x18\x06 \x03(\tR\rsenderUserIDs\x12\x16\n" +
+	"\x06cursor\x18\a \x01(\x03R\x06cursor\x12\x14\n" +
+	"\x05limit\x18\b \x01(\x05R\x05limit\"t\n" +
+	"\x19SearchConversationMsgResp\x12)\n" +
+	"\x04msgs\x18\x01 \x03(\v2\x15.openim.sdkws.MsgDataR\x04msgs\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\x03R\x06cursor\x12\x14\n" +
+	"\x05isEnd\x18\x03 \x01(\bR\x05isEnd\"Z\n" +
 	"\x18GetActiveConversationReq\x12(\n" +
 	"\x0fconversationIDs\x18\x01 \x03(\tR\x0fconversationIDs\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x03R\x05limit\"p\n" +
@@ -9331,7 +9516,7 @@ const file_msg_msg_proto_rawDesc = "" +
 	"\x18MessageAnchorStatusFound\x10\x00\x12\x1f\n" +
 	"\x1bMessageAnchorStatusNotFound\x10\x01\x12\x1f\n" +
 	"\x1bMessageAnchorStatusMismatch\x10\x02\x12\x1f\n" +
-	"\x1bMessageAnchorStatusNoAccess\x10\x032\x8c)\n" +
+	"\x1bMessageAnchorStatusNoAccess\x10\x032\xf2)\n" +
 	"\x03msg\x12D\n" +
 	"\tGetMaxSeq\x12\x1a.openim.sdkws.GetMaxSeqReq\x1a\x1b.openim.sdkws.GetMaxSeqResp\x12A\n" +
 	"\n" +
@@ -9343,7 +9528,8 @@ const file_msg_msg_proto_rawDesc = "" +
 	"\rGetSeqMessage\x12\x1c.openim.msg.GetSeqMessageReq\x1a\x1d.openim.msg.GetSeqMessageResp\x12X\n" +
 	"\x11GetMessageContext\x12 .openim.msg.GetMessageContextReq\x1a!.openim.msg.GetMessageContextResp\x12O\n" +
 	"\x0eGetMessagePage\x12\x1d.openim.msg.GetMessagePageReq\x1a\x1e.openim.msg.GetMessagePageResp\x12L\n" +
-	"\rSearchMessage\x12\x1c.openim.msg.SearchMessageReq\x1a\x1d.openim.msg.SearchMessageResp\x12:\n" +
+	"\rSearchMessage\x12\x1c.openim.msg.SearchMessageReq\x1a\x1d.openim.msg.SearchMessageResp\x12d\n" +
+	"\x15SearchConversationMsg\x12$.openim.msg.SearchConversationMsgReq\x1a%.openim.msg.SearchConversationMsgResp\x12:\n" +
 	"\aSendMsg\x12\x16.openim.msg.SendMsgReq\x1a\x17.openim.msg.SendMsgResp\x12L\n" +
 	"\rSendSimpleMsg\x12\x1c.openim.msg.SendSimpleMsgReq\x1a\x1d.openim.msg.SendSimpleMsgResp\x12s\n" +
 	"\x1aSetUserConversationsMinSeq\x12).openim.msg.SetUserConversationsMinSeqReq\x1a*.openim.msg.SetUserConversationsMinSeqResp\x12d\n" +
@@ -9410,7 +9596,7 @@ func file_msg_msg_proto_rawDescGZIP() []byte {
 }
 
 var file_msg_msg_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_msg_msg_proto_msgTypes = make([]protoimpl.MessageInfo, 149)
+var file_msg_msg_proto_msgTypes = make([]protoimpl.MessageInfo, 151)
 var file_msg_msg_proto_goTypes = []any{
 	(MessageWindowBoundary)(0),                   // 0: openim.msg.MessageWindowBoundary
 	(MessagePageDirection)(0),                    // 1: openim.msg.MessagePageDirection
@@ -9495,273 +9681,278 @@ var file_msg_msg_proto_goTypes = []any{
 	(*GetMessageContextResp)(nil),                // 80: openim.msg.GetMessageContextResp
 	(*GetMessagePageReq)(nil),                    // 81: openim.msg.GetMessagePageReq
 	(*GetMessagePageResp)(nil),                   // 82: openim.msg.GetMessagePageResp
-	(*GetActiveConversationReq)(nil),             // 83: openim.msg.GetActiveConversationReq
-	(*ActiveConversation)(nil),                   // 84: openim.msg.ActiveConversation
-	(*GetActiveConversationResp)(nil),            // 85: openim.msg.GetActiveConversationResp
-	(*SetUserConversationMaxSeqReq)(nil),         // 86: openim.msg.SetUserConversationMaxSeqReq
-	(*SetUserConversationMaxSeqResp)(nil),        // 87: openim.msg.SetUserConversationMaxSeqResp
-	(*SetUserConversationMinSeqReq)(nil),         // 88: openim.msg.SetUserConversationMinSeqReq
-	(*SetUserConversationMinSeqResp)(nil),        // 89: openim.msg.SetUserConversationMinSeqResp
-	(*GetLastMessageSeqByTimeReq)(nil),           // 90: openim.msg.GetLastMessageSeqByTimeReq
-	(*GetLastMessageSeqByTimeResp)(nil),          // 91: openim.msg.GetLastMessageSeqByTimeResp
-	(*GetLastMessageReq)(nil),                    // 92: openim.msg.GetLastMessageReq
-	(*GetLastMessageResp)(nil),                   // 93: openim.msg.GetLastMessageResp
-	(*LikeMsgReq)(nil),                           // 94: openim.msg.LikeMsgReq
-	(*LikeMsgResp)(nil),                          // 95: openim.msg.LikeMsgResp
-	(*FavoriteMessage)(nil),                      // 96: openim.msg.FavoriteMessage
-	(*AddFavoriteReq)(nil),                       // 97: openim.msg.AddFavoriteReq
-	(*AddFavoriteResp)(nil),                      // 98: openim.msg.AddFavoriteResp
-	(*DeleteFavoriteReq)(nil),                    // 99: openim.msg.DeleteFavoriteReq
-	(*DeleteFavoriteResp)(nil),                   // 100: openim.msg.DeleteFavoriteResp
-	(*GetFavoriteListReq)(nil),                   // 101: openim.msg.GetFavoriteListReq
-	(*GetFavoriteListResp)(nil),                  // 102: openim.msg.GetFavoriteListResp
-	(*UpdateFavoriteReq)(nil),                    // 103: openim.msg.UpdateFavoriteReq
-	(*UpdateFavoriteResp)(nil),                   // 104: openim.msg.UpdateFavoriteResp
-	(*GroupMsgReadUser)(nil),                     // 105: openim.msg.GroupMsgReadUser
-	(*GetGroupMessageReaderListReq)(nil),         // 106: openim.msg.GetGroupMessageReaderListReq
-	(*GetGroupMessageReaderListResp)(nil),        // 107: openim.msg.GetGroupMessageReaderListResp
-	(*PinMessageReq)(nil),                        // 108: openim.msg.PinMessageReq
-	(*PinMessageResp)(nil),                       // 109: openim.msg.PinMessageResp
-	(*UnpinMessageReq)(nil),                      // 110: openim.msg.UnpinMessageReq
-	(*UnpinMessageResp)(nil),                     // 111: openim.msg.UnpinMessageResp
-	(*SetPinnedMessageHiddenReq)(nil),            // 112: openim.msg.SetPinnedMessageHiddenReq
-	(*SetPinnedMessageHiddenResp)(nil),           // 113: openim.msg.SetPinnedMessageHiddenResp
-	(*GetPinnedMessageListReq)(nil),              // 114: openim.msg.GetPinnedMessageListReq
-	(*PinnedMessage)(nil),                        // 115: openim.msg.PinnedMessage
-	(*GetPinnedMessageListResp)(nil),             // 116: openim.msg.GetPinnedMessageListResp
-	(*MarkMsgReq)(nil),                           // 117: openim.msg.MarkMsgReq
-	(*MarkMsgResp)(nil),                          // 118: openim.msg.MarkMsgResp
-	(*UnmarkMsgReq)(nil),                         // 119: openim.msg.UnmarkMsgReq
-	(*UnmarkMsgResp)(nil),                        // 120: openim.msg.UnmarkMsgResp
-	(*MarkedMsgDetail)(nil),                      // 121: openim.msg.MarkedMsgDetail
-	(*GetMarkedMsgListReq)(nil),                  // 122: openim.msg.GetMarkedMsgListReq
-	(*GetMarkedMsgListResp)(nil),                 // 123: openim.msg.GetMarkedMsgListResp
-	(*SummaryRecord)(nil),                        // 124: openim.msg.SummaryRecord
-	(*CreateSummaryRecordReq)(nil),               // 125: openim.msg.CreateSummaryRecordReq
-	(*CreateSummaryRecordResp)(nil),              // 126: openim.msg.CreateSummaryRecordResp
-	(*DeleteSummaryRecordReq)(nil),               // 127: openim.msg.DeleteSummaryRecordReq
-	(*DeleteSummaryRecordResp)(nil),              // 128: openim.msg.DeleteSummaryRecordResp
-	(*GetSummaryRecordListReq)(nil),              // 129: openim.msg.GetSummaryRecordListReq
-	(*GetSummaryRecordListResp)(nil),             // 130: openim.msg.GetSummaryRecordListResp
-	(*GetSummaryRecordReq)(nil),                  // 131: openim.msg.GetSummaryRecordReq
-	(*GetSummaryRecordResp)(nil),                 // 132: openim.msg.GetSummaryRecordResp
-	(*SetSummaryFavoriteReq)(nil),                // 133: openim.msg.SetSummaryFavoriteReq
-	(*SetSummaryFavoriteResp)(nil),               // 134: openim.msg.SetSummaryFavoriteResp
-	(*PublishSummaryReq)(nil),                    // 135: openim.msg.PublishSummaryReq
-	(*PublishSummaryResp)(nil),                   // 136: openim.msg.PublishSummaryResp
-	(*SyncSummaryRecordsReq)(nil),                // 137: openim.msg.SyncSummaryRecordsReq
-	(*SyncSummaryRecordsResp)(nil),               // 138: openim.msg.SyncSummaryRecordsResp
-	(*SetSpeechToTextReq)(nil),                   // 139: openim.msg.SetSpeechToTextReq
-	(*SetSpeechToTextResp)(nil),                  // 140: openim.msg.SetSpeechToTextResp
-	(*SetSpeechToTextHiddenReq)(nil),             // 141: openim.msg.SetSpeechToTextHiddenReq
-	(*SetSpeechToTextHiddenResp)(nil),            // 142: openim.msg.SetSpeechToTextHiddenResp
-	nil,                                          // 143: openim.msg.SeqsInfoResp.MaxSeqsEntry
-	nil,                                          // 144: openim.msg.GetMsgByConversationIDsReq.MaxSeqsEntry
-	nil,                                          // 145: openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry
-	nil,                                          // 146: openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry
-	nil,                                          // 147: openim.msg.GetActiveUserResp.DateCountEntry
-	nil,                                          // 148: openim.msg.GetActiveGroupResp.DateCountEntry
-	nil,                                          // 149: openim.msg.GetSeqMessageResp.MsgsEntry
-	nil,                                          // 150: openim.msg.GetSeqMessageResp.NotificationMsgsEntry
-	nil,                                          // 151: openim.msg.GetLastMessageResp.MsgsEntry
-	(*sdkws.MsgData)(nil),                        // 152: openim.sdkws.MsgData
-	(*sdkws.RequestPagination)(nil),              // 153: openim.sdkws.RequestPagination
-	(*sdkws.UserInfo)(nil),                       // 154: openim.sdkws.UserInfo
-	(*sdkws.GroupInfo)(nil),                      // 155: openim.sdkws.GroupInfo
-	(*conversation.Conversation)(nil),            // 156: openim.conversation.Conversation
-	(sdkws.PullOrder)(0),                         // 157: openim.sdkws.PullOrder
-	(*sdkws.LikeInfo)(nil),                       // 158: openim.sdkws.LikeInfo
-	(*sdkws.PullMsgs)(nil),                       // 159: openim.sdkws.PullMsgs
-	(*sdkws.GetMaxSeqReq)(nil),                   // 160: openim.sdkws.GetMaxSeqReq
-	(*sdkws.PullMessageBySeqsReq)(nil),           // 161: openim.sdkws.PullMessageBySeqsReq
-	(*sdkws.GetMaxSeqResp)(nil),                  // 162: openim.sdkws.GetMaxSeqResp
-	(*sdkws.PullMessageBySeqsResp)(nil),          // 163: openim.sdkws.PullMessageBySeqsResp
+	(*SearchConversationMsgReq)(nil),             // 83: openim.msg.SearchConversationMsgReq
+	(*SearchConversationMsgResp)(nil),            // 84: openim.msg.SearchConversationMsgResp
+	(*GetActiveConversationReq)(nil),             // 85: openim.msg.GetActiveConversationReq
+	(*ActiveConversation)(nil),                   // 86: openim.msg.ActiveConversation
+	(*GetActiveConversationResp)(nil),            // 87: openim.msg.GetActiveConversationResp
+	(*SetUserConversationMaxSeqReq)(nil),         // 88: openim.msg.SetUserConversationMaxSeqReq
+	(*SetUserConversationMaxSeqResp)(nil),        // 89: openim.msg.SetUserConversationMaxSeqResp
+	(*SetUserConversationMinSeqReq)(nil),         // 90: openim.msg.SetUserConversationMinSeqReq
+	(*SetUserConversationMinSeqResp)(nil),        // 91: openim.msg.SetUserConversationMinSeqResp
+	(*GetLastMessageSeqByTimeReq)(nil),           // 92: openim.msg.GetLastMessageSeqByTimeReq
+	(*GetLastMessageSeqByTimeResp)(nil),          // 93: openim.msg.GetLastMessageSeqByTimeResp
+	(*GetLastMessageReq)(nil),                    // 94: openim.msg.GetLastMessageReq
+	(*GetLastMessageResp)(nil),                   // 95: openim.msg.GetLastMessageResp
+	(*LikeMsgReq)(nil),                           // 96: openim.msg.LikeMsgReq
+	(*LikeMsgResp)(nil),                          // 97: openim.msg.LikeMsgResp
+	(*FavoriteMessage)(nil),                      // 98: openim.msg.FavoriteMessage
+	(*AddFavoriteReq)(nil),                       // 99: openim.msg.AddFavoriteReq
+	(*AddFavoriteResp)(nil),                      // 100: openim.msg.AddFavoriteResp
+	(*DeleteFavoriteReq)(nil),                    // 101: openim.msg.DeleteFavoriteReq
+	(*DeleteFavoriteResp)(nil),                   // 102: openim.msg.DeleteFavoriteResp
+	(*GetFavoriteListReq)(nil),                   // 103: openim.msg.GetFavoriteListReq
+	(*GetFavoriteListResp)(nil),                  // 104: openim.msg.GetFavoriteListResp
+	(*UpdateFavoriteReq)(nil),                    // 105: openim.msg.UpdateFavoriteReq
+	(*UpdateFavoriteResp)(nil),                   // 106: openim.msg.UpdateFavoriteResp
+	(*GroupMsgReadUser)(nil),                     // 107: openim.msg.GroupMsgReadUser
+	(*GetGroupMessageReaderListReq)(nil),         // 108: openim.msg.GetGroupMessageReaderListReq
+	(*GetGroupMessageReaderListResp)(nil),        // 109: openim.msg.GetGroupMessageReaderListResp
+	(*PinMessageReq)(nil),                        // 110: openim.msg.PinMessageReq
+	(*PinMessageResp)(nil),                       // 111: openim.msg.PinMessageResp
+	(*UnpinMessageReq)(nil),                      // 112: openim.msg.UnpinMessageReq
+	(*UnpinMessageResp)(nil),                     // 113: openim.msg.UnpinMessageResp
+	(*SetPinnedMessageHiddenReq)(nil),            // 114: openim.msg.SetPinnedMessageHiddenReq
+	(*SetPinnedMessageHiddenResp)(nil),           // 115: openim.msg.SetPinnedMessageHiddenResp
+	(*GetPinnedMessageListReq)(nil),              // 116: openim.msg.GetPinnedMessageListReq
+	(*PinnedMessage)(nil),                        // 117: openim.msg.PinnedMessage
+	(*GetPinnedMessageListResp)(nil),             // 118: openim.msg.GetPinnedMessageListResp
+	(*MarkMsgReq)(nil),                           // 119: openim.msg.MarkMsgReq
+	(*MarkMsgResp)(nil),                          // 120: openim.msg.MarkMsgResp
+	(*UnmarkMsgReq)(nil),                         // 121: openim.msg.UnmarkMsgReq
+	(*UnmarkMsgResp)(nil),                        // 122: openim.msg.UnmarkMsgResp
+	(*MarkedMsgDetail)(nil),                      // 123: openim.msg.MarkedMsgDetail
+	(*GetMarkedMsgListReq)(nil),                  // 124: openim.msg.GetMarkedMsgListReq
+	(*GetMarkedMsgListResp)(nil),                 // 125: openim.msg.GetMarkedMsgListResp
+	(*SummaryRecord)(nil),                        // 126: openim.msg.SummaryRecord
+	(*CreateSummaryRecordReq)(nil),               // 127: openim.msg.CreateSummaryRecordReq
+	(*CreateSummaryRecordResp)(nil),              // 128: openim.msg.CreateSummaryRecordResp
+	(*DeleteSummaryRecordReq)(nil),               // 129: openim.msg.DeleteSummaryRecordReq
+	(*DeleteSummaryRecordResp)(nil),              // 130: openim.msg.DeleteSummaryRecordResp
+	(*GetSummaryRecordListReq)(nil),              // 131: openim.msg.GetSummaryRecordListReq
+	(*GetSummaryRecordListResp)(nil),             // 132: openim.msg.GetSummaryRecordListResp
+	(*GetSummaryRecordReq)(nil),                  // 133: openim.msg.GetSummaryRecordReq
+	(*GetSummaryRecordResp)(nil),                 // 134: openim.msg.GetSummaryRecordResp
+	(*SetSummaryFavoriteReq)(nil),                // 135: openim.msg.SetSummaryFavoriteReq
+	(*SetSummaryFavoriteResp)(nil),               // 136: openim.msg.SetSummaryFavoriteResp
+	(*PublishSummaryReq)(nil),                    // 137: openim.msg.PublishSummaryReq
+	(*PublishSummaryResp)(nil),                   // 138: openim.msg.PublishSummaryResp
+	(*SyncSummaryRecordsReq)(nil),                // 139: openim.msg.SyncSummaryRecordsReq
+	(*SyncSummaryRecordsResp)(nil),               // 140: openim.msg.SyncSummaryRecordsResp
+	(*SetSpeechToTextReq)(nil),                   // 141: openim.msg.SetSpeechToTextReq
+	(*SetSpeechToTextResp)(nil),                  // 142: openim.msg.SetSpeechToTextResp
+	(*SetSpeechToTextHiddenReq)(nil),             // 143: openim.msg.SetSpeechToTextHiddenReq
+	(*SetSpeechToTextHiddenResp)(nil),            // 144: openim.msg.SetSpeechToTextHiddenResp
+	nil,                                          // 145: openim.msg.SeqsInfoResp.MaxSeqsEntry
+	nil,                                          // 146: openim.msg.GetMsgByConversationIDsReq.MaxSeqsEntry
+	nil,                                          // 147: openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry
+	nil,                                          // 148: openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry
+	nil,                                          // 149: openim.msg.GetActiveUserResp.DateCountEntry
+	nil,                                          // 150: openim.msg.GetActiveGroupResp.DateCountEntry
+	nil,                                          // 151: openim.msg.GetSeqMessageResp.MsgsEntry
+	nil,                                          // 152: openim.msg.GetSeqMessageResp.NotificationMsgsEntry
+	nil,                                          // 153: openim.msg.GetLastMessageResp.MsgsEntry
+	(*sdkws.MsgData)(nil),                        // 154: openim.sdkws.MsgData
+	(*sdkws.RequestPagination)(nil),              // 155: openim.sdkws.RequestPagination
+	(*sdkws.UserInfo)(nil),                       // 156: openim.sdkws.UserInfo
+	(*sdkws.GroupInfo)(nil),                      // 157: openim.sdkws.GroupInfo
+	(*conversation.Conversation)(nil),            // 158: openim.conversation.Conversation
+	(sdkws.PullOrder)(0),                         // 159: openim.sdkws.PullOrder
+	(*sdkws.LikeInfo)(nil),                       // 160: openim.sdkws.LikeInfo
+	(*sdkws.PullMsgs)(nil),                       // 161: openim.sdkws.PullMsgs
+	(*sdkws.GetMaxSeqReq)(nil),                   // 162: openim.sdkws.GetMaxSeqReq
+	(*sdkws.PullMessageBySeqsReq)(nil),           // 163: openim.sdkws.PullMessageBySeqsReq
+	(*sdkws.GetMaxSeqResp)(nil),                  // 164: openim.sdkws.GetMaxSeqResp
+	(*sdkws.PullMessageBySeqsResp)(nil),          // 165: openim.sdkws.PullMessageBySeqsResp
 }
 var file_msg_msg_proto_depIdxs = []int32{
-	152, // 0: openim.msg.MsgDataToMQ.msgData:type_name -> openim.sdkws.MsgData
-	152, // 1: openim.msg.MsgDataToDB.msgData:type_name -> openim.sdkws.MsgData
-	152, // 2: openim.msg.PushMsgDataToMQ.msgData:type_name -> openim.sdkws.MsgData
-	152, // 3: openim.msg.MsgDataToMongoByMQ.msgData:type_name -> openim.sdkws.MsgData
-	152, // 4: openim.msg.SendMsgReq.msgData:type_name -> openim.sdkws.MsgData
-	152, // 5: openim.msg.SendMsgResp.modify:type_name -> openim.sdkws.MsgData
-	152, // 6: openim.msg.SendSimpleMsgReq.msgData:type_name -> openim.sdkws.MsgData
-	152, // 7: openim.msg.SendSimpleMsgResp.modify:type_name -> openim.sdkws.MsgData
-	152, // 8: openim.msg.MsgDataToModifyByMQ.messages:type_name -> openim.sdkws.MsgData
+	154, // 0: openim.msg.MsgDataToMQ.msgData:type_name -> openim.sdkws.MsgData
+	154, // 1: openim.msg.MsgDataToDB.msgData:type_name -> openim.sdkws.MsgData
+	154, // 2: openim.msg.PushMsgDataToMQ.msgData:type_name -> openim.sdkws.MsgData
+	154, // 3: openim.msg.MsgDataToMongoByMQ.msgData:type_name -> openim.sdkws.MsgData
+	154, // 4: openim.msg.SendMsgReq.msgData:type_name -> openim.sdkws.MsgData
+	154, // 5: openim.msg.SendMsgResp.modify:type_name -> openim.sdkws.MsgData
+	154, // 6: openim.msg.SendSimpleMsgReq.msgData:type_name -> openim.sdkws.MsgData
+	154, // 7: openim.msg.SendSimpleMsgResp.modify:type_name -> openim.sdkws.MsgData
+	154, // 8: openim.msg.MsgDataToModifyByMQ.messages:type_name -> openim.sdkws.MsgData
 	33,  // 9: openim.msg.ClearConversationsMsgReq.deleteSyncOpt:type_name -> openim.msg.DeleteSyncOpt
 	33,  // 10: openim.msg.UserClearAllMsgReq.deleteSyncOpt:type_name -> openim.msg.DeleteSyncOpt
 	33,  // 11: openim.msg.DeleteMsgsReq.deleteSyncOpt:type_name -> openim.msg.DeleteSyncOpt
-	143, // 12: openim.msg.SeqsInfoResp.maxSeqs:type_name -> openim.msg.SeqsInfoResp.MaxSeqsEntry
-	144, // 13: openim.msg.GetMsgByConversationIDsReq.maxSeqs:type_name -> openim.msg.GetMsgByConversationIDsReq.MaxSeqsEntry
-	145, // 14: openim.msg.GetMsgByConversationIDsResp.msgDatas:type_name -> openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry
-	146, // 15: openim.msg.GetConversationsHasReadAndMaxSeqResp.seqs:type_name -> openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry
-	153, // 16: openim.msg.GetActiveUserReq.pagination:type_name -> openim.sdkws.RequestPagination
-	154, // 17: openim.msg.ActiveUser.user:type_name -> openim.sdkws.UserInfo
-	147, // 18: openim.msg.GetActiveUserResp.dateCount:type_name -> openim.msg.GetActiveUserResp.DateCountEntry
+	145, // 12: openim.msg.SeqsInfoResp.maxSeqs:type_name -> openim.msg.SeqsInfoResp.MaxSeqsEntry
+	146, // 13: openim.msg.GetMsgByConversationIDsReq.maxSeqs:type_name -> openim.msg.GetMsgByConversationIDsReq.MaxSeqsEntry
+	147, // 14: openim.msg.GetMsgByConversationIDsResp.msgDatas:type_name -> openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry
+	148, // 15: openim.msg.GetConversationsHasReadAndMaxSeqResp.seqs:type_name -> openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry
+	155, // 16: openim.msg.GetActiveUserReq.pagination:type_name -> openim.sdkws.RequestPagination
+	156, // 17: openim.msg.ActiveUser.user:type_name -> openim.sdkws.UserInfo
+	149, // 18: openim.msg.GetActiveUserResp.dateCount:type_name -> openim.msg.GetActiveUserResp.DateCountEntry
 	55,  // 19: openim.msg.GetActiveUserResp.users:type_name -> openim.msg.ActiveUser
-	153, // 20: openim.msg.GetActiveGroupReq.pagination:type_name -> openim.sdkws.RequestPagination
-	155, // 21: openim.msg.ActiveGroup.group:type_name -> openim.sdkws.GroupInfo
-	148, // 22: openim.msg.GetActiveGroupResp.dateCount:type_name -> openim.msg.GetActiveGroupResp.DateCountEntry
+	155, // 20: openim.msg.GetActiveGroupReq.pagination:type_name -> openim.sdkws.RequestPagination
+	157, // 21: openim.msg.ActiveGroup.group:type_name -> openim.sdkws.GroupInfo
+	150, // 22: openim.msg.GetActiveGroupResp.dateCount:type_name -> openim.msg.GetActiveGroupResp.DateCountEntry
 	58,  // 23: openim.msg.GetActiveGroupResp.groups:type_name -> openim.msg.ActiveGroup
-	153, // 24: openim.msg.SearchMessageReq.pagination:type_name -> openim.sdkws.RequestPagination
+	155, // 24: openim.msg.SearchMessageReq.pagination:type_name -> openim.sdkws.RequestPagination
 	64,  // 25: openim.msg.SearchChatLog.chatLog:type_name -> openim.msg.ChatLog
-	152, // 26: openim.msg.SearchedMsgData.msgData:type_name -> openim.sdkws.MsgData
+	154, // 26: openim.msg.SearchedMsgData.msgData:type_name -> openim.sdkws.MsgData
 	61,  // 27: openim.msg.SearchMessageResp.chatLogs:type_name -> openim.msg.SearchChatLog
-	152, // 28: openim.msg.batchSendMessageReq.msgData:type_name -> openim.sdkws.MsgData
-	156, // 29: openim.msg.ClearMsgReq.conversations:type_name -> openim.conversation.Conversation
+	154, // 28: openim.msg.batchSendMessageReq.msgData:type_name -> openim.sdkws.MsgData
+	158, // 29: openim.msg.ClearMsgReq.conversations:type_name -> openim.conversation.Conversation
 	75,  // 30: openim.msg.GetSeqMessageReq.conversations:type_name -> openim.msg.ConversationSeqs
-	157, // 31: openim.msg.GetSeqMessageReq.order:type_name -> openim.sdkws.PullOrder
-	149, // 32: openim.msg.GetSeqMessageResp.msgs:type_name -> openim.msg.GetSeqMessageResp.MsgsEntry
-	150, // 33: openim.msg.GetSeqMessageResp.notificationMsgs:type_name -> openim.msg.GetSeqMessageResp.NotificationMsgsEntry
-	152, // 34: openim.msg.MessageWindowPage.msgs:type_name -> openim.sdkws.MsgData
+	159, // 31: openim.msg.GetSeqMessageReq.order:type_name -> openim.sdkws.PullOrder
+	151, // 32: openim.msg.GetSeqMessageResp.msgs:type_name -> openim.msg.GetSeqMessageResp.MsgsEntry
+	152, // 33: openim.msg.GetSeqMessageResp.notificationMsgs:type_name -> openim.msg.GetSeqMessageResp.NotificationMsgsEntry
+	154, // 34: openim.msg.MessageWindowPage.msgs:type_name -> openim.sdkws.MsgData
 	0,   // 35: openim.msg.MessageWindowPage.boundary:type_name -> openim.msg.MessageWindowBoundary
 	2,   // 36: openim.msg.GetMessageContextResp.anchorStatus:type_name -> openim.msg.MessageAnchorStatus
-	152, // 37: openim.msg.GetMessageContextResp.anchor:type_name -> openim.sdkws.MsgData
+	154, // 37: openim.msg.GetMessageContextResp.anchor:type_name -> openim.sdkws.MsgData
 	78,  // 38: openim.msg.GetMessageContextResp.older:type_name -> openim.msg.MessageWindowPage
 	78,  // 39: openim.msg.GetMessageContextResp.newer:type_name -> openim.msg.MessageWindowPage
 	1,   // 40: openim.msg.GetMessagePageReq.direction:type_name -> openim.msg.MessagePageDirection
 	78,  // 41: openim.msg.GetMessagePageResp.page:type_name -> openim.msg.MessageWindowPage
-	84,  // 42: openim.msg.GetActiveConversationResp.conversations:type_name -> openim.msg.ActiveConversation
-	151, // 43: openim.msg.GetLastMessageResp.msgs:type_name -> openim.msg.GetLastMessageResp.MsgsEntry
-	158, // 44: openim.msg.LikeMsgResp.fullLikeInfo:type_name -> openim.sdkws.LikeInfo
-	96,  // 45: openim.msg.GetFavoriteListResp.favorites:type_name -> openim.msg.FavoriteMessage
-	105, // 46: openim.msg.GetGroupMessageReaderListResp.hasReadList:type_name -> openim.msg.GroupMsgReadUser
-	105, // 47: openim.msg.GetGroupMessageReaderListResp.unreadList:type_name -> openim.msg.GroupMsgReadUser
-	152, // 48: openim.msg.PinnedMessage.message:type_name -> openim.sdkws.MsgData
-	115, // 49: openim.msg.GetPinnedMessageListResp.pinnedMsgs:type_name -> openim.msg.PinnedMessage
-	121, // 50: openim.msg.GetMarkedMsgListResp.markedMsgs:type_name -> openim.msg.MarkedMsgDetail
-	124, // 51: openim.msg.GetSummaryRecordListResp.records:type_name -> openim.msg.SummaryRecord
-	124, // 52: openim.msg.GetSummaryRecordResp.record:type_name -> openim.msg.SummaryRecord
-	124, // 53: openim.msg.SyncSummaryRecordsResp.records:type_name -> openim.msg.SummaryRecord
-	152, // 54: openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry.value:type_name -> openim.sdkws.MsgData
-	52,  // 55: openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry.value:type_name -> openim.msg.Seqs
-	159, // 56: openim.msg.GetSeqMessageResp.MsgsEntry.value:type_name -> openim.sdkws.PullMsgs
-	159, // 57: openim.msg.GetSeqMessageResp.NotificationMsgsEntry.value:type_name -> openim.sdkws.PullMsgs
-	152, // 58: openim.msg.GetLastMessageResp.MsgsEntry.value:type_name -> openim.sdkws.MsgData
-	160, // 59: openim.msg.msg.GetMaxSeq:input_type -> openim.sdkws.GetMaxSeqReq
-	44,  // 60: openim.msg.msg.GetMaxSeqs:input_type -> openim.msg.GetMaxSeqsReq
-	45,  // 61: openim.msg.msg.GetHasReadSeqs:input_type -> openim.msg.GetHasReadSeqsReq
-	47,  // 62: openim.msg.msg.GetMsgByConversationIDs:input_type -> openim.msg.GetMsgByConversationIDsReq
-	49,  // 63: openim.msg.msg.GetConversationMaxSeq:input_type -> openim.msg.GetConversationMaxSeqReq
-	161, // 64: openim.msg.msg.PullMessageBySeqs:input_type -> openim.sdkws.PullMessageBySeqsReq
-	76,  // 65: openim.msg.msg.GetSeqMessage:input_type -> openim.msg.GetSeqMessageReq
-	79,  // 66: openim.msg.msg.GetMessageContext:input_type -> openim.msg.GetMessageContextReq
-	81,  // 67: openim.msg.msg.GetMessagePage:input_type -> openim.msg.GetMessagePageReq
-	60,  // 68: openim.msg.msg.SearchMessage:input_type -> openim.msg.SearchMessageReq
-	9,   // 69: openim.msg.msg.SendMsg:input_type -> openim.msg.SendMsgReq
-	11,  // 70: openim.msg.msg.SendSimpleMsg:input_type -> openim.msg.SendSimpleMsgReq
-	73,  // 71: openim.msg.msg.SetUserConversationsMinSeq:input_type -> openim.msg.SetUserConversationsMinSeqReq
-	34,  // 72: openim.msg.msg.ClearConversationsMsg:input_type -> openim.msg.ClearConversationsMsgReq
-	36,  // 73: openim.msg.msg.UserClearAllMsg:input_type -> openim.msg.UserClearAllMsgReq
-	38,  // 74: openim.msg.msg.DeleteMsgs:input_type -> openim.msg.DeleteMsgsReq
-	42,  // 75: openim.msg.msg.DeleteMsgPhysicalBySeq:input_type -> openim.msg.DeleteMsgPhysicalBySeqReq
-	40,  // 76: openim.msg.msg.DeleteMsgPhysical:input_type -> openim.msg.DeleteMsgPhysicalReq
-	13,  // 77: openim.msg.msg.SetSendMsgStatus:input_type -> openim.msg.SetSendMsgStatusReq
-	15,  // 78: openim.msg.msg.GetSendMsgStatus:input_type -> openim.msg.GetSendMsgStatusReq
-	20,  // 79: openim.msg.msg.RevokeMsg:input_type -> openim.msg.RevokeMsgReq
-	22,  // 80: openim.msg.msg.EditMsg:input_type -> openim.msg.EditMsgReq
-	25,  // 81: openim.msg.msg.MarkMsgsAsRead:input_type -> openim.msg.MarkMsgsAsReadReq
-	27,  // 82: openim.msg.msg.MarkConversationAsRead:input_type -> openim.msg.MarkConversationAsReadReq
-	29,  // 83: openim.msg.msg.MarkConversationAsUnread:input_type -> openim.msg.MarkConversationAsUnreadReq
-	31,  // 84: openim.msg.msg.SetConversationHasReadSeq:input_type -> openim.msg.SetConversationHasReadSeqReq
-	51,  // 85: openim.msg.msg.GetConversationsHasReadAndMaxSeq:input_type -> openim.msg.GetConversationsHasReadAndMaxSeqReq
-	54,  // 86: openim.msg.msg.GetActiveUser:input_type -> openim.msg.GetActiveUserReq
-	57,  // 87: openim.msg.msg.GetActiveGroup:input_type -> openim.msg.GetActiveGroupReq
-	67,  // 88: openim.msg.msg.GetServerTime:input_type -> openim.msg.GetServerTimeReq
-	69,  // 89: openim.msg.msg.ClearMsg:input_type -> openim.msg.ClearMsgReq
-	71,  // 90: openim.msg.msg.DestructMsgs:input_type -> openim.msg.DestructMsgsReq
-	83,  // 91: openim.msg.msg.GetActiveConversation:input_type -> openim.msg.GetActiveConversationReq
-	86,  // 92: openim.msg.msg.SetUserConversationMaxSeq:input_type -> openim.msg.SetUserConversationMaxSeqReq
-	88,  // 93: openim.msg.msg.SetUserConversationMinSeq:input_type -> openim.msg.SetUserConversationMinSeqReq
-	90,  // 94: openim.msg.msg.GetLastMessageSeqByTime:input_type -> openim.msg.GetLastMessageSeqByTimeReq
-	92,  // 95: openim.msg.msg.GetLastMessage:input_type -> openim.msg.GetLastMessageReq
-	94,  // 96: openim.msg.msg.LikeMessage:input_type -> openim.msg.LikeMsgReq
-	94,  // 97: openim.msg.msg.UnLikeMessage:input_type -> openim.msg.LikeMsgReq
-	106, // 98: openim.msg.msg.GetGroupMessageReaderList:input_type -> openim.msg.GetGroupMessageReaderListReq
-	97,  // 99: openim.msg.msg.AddFavorite:input_type -> openim.msg.AddFavoriteReq
-	99,  // 100: openim.msg.msg.DeleteFavorite:input_type -> openim.msg.DeleteFavoriteReq
-	101, // 101: openim.msg.msg.GetFavoriteList:input_type -> openim.msg.GetFavoriteListReq
-	103, // 102: openim.msg.msg.UpdateFavorite:input_type -> openim.msg.UpdateFavoriteReq
-	108, // 103: openim.msg.msg.PinMessage:input_type -> openim.msg.PinMessageReq
-	110, // 104: openim.msg.msg.UnpinMessage:input_type -> openim.msg.UnpinMessageReq
-	112, // 105: openim.msg.msg.SetPinnedMessageHidden:input_type -> openim.msg.SetPinnedMessageHiddenReq
-	114, // 106: openim.msg.msg.GetPinnedMessageList:input_type -> openim.msg.GetPinnedMessageListReq
-	117, // 107: openim.msg.msg.MarkMessage:input_type -> openim.msg.MarkMsgReq
-	119, // 108: openim.msg.msg.UnmarkMessage:input_type -> openim.msg.UnmarkMsgReq
-	122, // 109: openim.msg.msg.GetMarkedMessageList:input_type -> openim.msg.GetMarkedMsgListReq
-	125, // 110: openim.msg.msg.CreateSummaryRecord:input_type -> openim.msg.CreateSummaryRecordReq
-	127, // 111: openim.msg.msg.DeleteSummaryRecord:input_type -> openim.msg.DeleteSummaryRecordReq
-	129, // 112: openim.msg.msg.GetSummaryRecordList:input_type -> openim.msg.GetSummaryRecordListReq
-	131, // 113: openim.msg.msg.GetSummaryRecord:input_type -> openim.msg.GetSummaryRecordReq
-	133, // 114: openim.msg.msg.SetSummaryFavorite:input_type -> openim.msg.SetSummaryFavoriteReq
-	135, // 115: openim.msg.msg.PublishSummary:input_type -> openim.msg.PublishSummaryReq
-	137, // 116: openim.msg.msg.SyncSummaryRecords:input_type -> openim.msg.SyncSummaryRecordsReq
-	139, // 117: openim.msg.msg.SetSpeechToText:input_type -> openim.msg.SetSpeechToTextReq
-	141, // 118: openim.msg.msg.SetSpeechToTextHidden:input_type -> openim.msg.SetSpeechToTextHiddenReq
-	162, // 119: openim.msg.msg.GetMaxSeq:output_type -> openim.sdkws.GetMaxSeqResp
-	46,  // 120: openim.msg.msg.GetMaxSeqs:output_type -> openim.msg.SeqsInfoResp
-	46,  // 121: openim.msg.msg.GetHasReadSeqs:output_type -> openim.msg.SeqsInfoResp
-	48,  // 122: openim.msg.msg.GetMsgByConversationIDs:output_type -> openim.msg.GetMsgByConversationIDsResp
-	50,  // 123: openim.msg.msg.GetConversationMaxSeq:output_type -> openim.msg.GetConversationMaxSeqResp
-	163, // 124: openim.msg.msg.PullMessageBySeqs:output_type -> openim.sdkws.PullMessageBySeqsResp
-	77,  // 125: openim.msg.msg.GetSeqMessage:output_type -> openim.msg.GetSeqMessageResp
-	80,  // 126: openim.msg.msg.GetMessageContext:output_type -> openim.msg.GetMessageContextResp
-	82,  // 127: openim.msg.msg.GetMessagePage:output_type -> openim.msg.GetMessagePageResp
-	63,  // 128: openim.msg.msg.SearchMessage:output_type -> openim.msg.SearchMessageResp
-	10,  // 129: openim.msg.msg.SendMsg:output_type -> openim.msg.SendMsgResp
-	12,  // 130: openim.msg.msg.SendSimpleMsg:output_type -> openim.msg.SendSimpleMsgResp
-	74,  // 131: openim.msg.msg.SetUserConversationsMinSeq:output_type -> openim.msg.SetUserConversationsMinSeqResp
-	35,  // 132: openim.msg.msg.ClearConversationsMsg:output_type -> openim.msg.ClearConversationsMsgResp
-	37,  // 133: openim.msg.msg.UserClearAllMsg:output_type -> openim.msg.UserClearAllMsgResp
-	39,  // 134: openim.msg.msg.DeleteMsgs:output_type -> openim.msg.DeleteMsgsResp
-	43,  // 135: openim.msg.msg.DeleteMsgPhysicalBySeq:output_type -> openim.msg.DeleteMsgPhysicalBySeqResp
-	41,  // 136: openim.msg.msg.DeleteMsgPhysical:output_type -> openim.msg.DeleteMsgPhysicalResp
-	14,  // 137: openim.msg.msg.SetSendMsgStatus:output_type -> openim.msg.SetSendMsgStatusResp
-	16,  // 138: openim.msg.msg.GetSendMsgStatus:output_type -> openim.msg.GetSendMsgStatusResp
-	21,  // 139: openim.msg.msg.RevokeMsg:output_type -> openim.msg.RevokeMsgResp
-	23,  // 140: openim.msg.msg.EditMsg:output_type -> openim.msg.EditMsgResp
-	26,  // 141: openim.msg.msg.MarkMsgsAsRead:output_type -> openim.msg.MarkMsgsAsReadResp
-	28,  // 142: openim.msg.msg.MarkConversationAsRead:output_type -> openim.msg.MarkConversationAsReadResp
-	30,  // 143: openim.msg.msg.MarkConversationAsUnread:output_type -> openim.msg.MarkConversationAsUnreadResp
-	32,  // 144: openim.msg.msg.SetConversationHasReadSeq:output_type -> openim.msg.SetConversationHasReadSeqResp
-	53,  // 145: openim.msg.msg.GetConversationsHasReadAndMaxSeq:output_type -> openim.msg.GetConversationsHasReadAndMaxSeqResp
-	56,  // 146: openim.msg.msg.GetActiveUser:output_type -> openim.msg.GetActiveUserResp
-	59,  // 147: openim.msg.msg.GetActiveGroup:output_type -> openim.msg.GetActiveGroupResp
-	68,  // 148: openim.msg.msg.GetServerTime:output_type -> openim.msg.GetServerTimeResp
-	70,  // 149: openim.msg.msg.ClearMsg:output_type -> openim.msg.ClearMsgResp
-	72,  // 150: openim.msg.msg.DestructMsgs:output_type -> openim.msg.DestructMsgsResp
-	85,  // 151: openim.msg.msg.GetActiveConversation:output_type -> openim.msg.GetActiveConversationResp
-	87,  // 152: openim.msg.msg.SetUserConversationMaxSeq:output_type -> openim.msg.SetUserConversationMaxSeqResp
-	89,  // 153: openim.msg.msg.SetUserConversationMinSeq:output_type -> openim.msg.SetUserConversationMinSeqResp
-	91,  // 154: openim.msg.msg.GetLastMessageSeqByTime:output_type -> openim.msg.GetLastMessageSeqByTimeResp
-	93,  // 155: openim.msg.msg.GetLastMessage:output_type -> openim.msg.GetLastMessageResp
-	95,  // 156: openim.msg.msg.LikeMessage:output_type -> openim.msg.LikeMsgResp
-	95,  // 157: openim.msg.msg.UnLikeMessage:output_type -> openim.msg.LikeMsgResp
-	107, // 158: openim.msg.msg.GetGroupMessageReaderList:output_type -> openim.msg.GetGroupMessageReaderListResp
-	98,  // 159: openim.msg.msg.AddFavorite:output_type -> openim.msg.AddFavoriteResp
-	100, // 160: openim.msg.msg.DeleteFavorite:output_type -> openim.msg.DeleteFavoriteResp
-	102, // 161: openim.msg.msg.GetFavoriteList:output_type -> openim.msg.GetFavoriteListResp
-	104, // 162: openim.msg.msg.UpdateFavorite:output_type -> openim.msg.UpdateFavoriteResp
-	109, // 163: openim.msg.msg.PinMessage:output_type -> openim.msg.PinMessageResp
-	111, // 164: openim.msg.msg.UnpinMessage:output_type -> openim.msg.UnpinMessageResp
-	113, // 165: openim.msg.msg.SetPinnedMessageHidden:output_type -> openim.msg.SetPinnedMessageHiddenResp
-	116, // 166: openim.msg.msg.GetPinnedMessageList:output_type -> openim.msg.GetPinnedMessageListResp
-	118, // 167: openim.msg.msg.MarkMessage:output_type -> openim.msg.MarkMsgResp
-	120, // 168: openim.msg.msg.UnmarkMessage:output_type -> openim.msg.UnmarkMsgResp
-	123, // 169: openim.msg.msg.GetMarkedMessageList:output_type -> openim.msg.GetMarkedMsgListResp
-	126, // 170: openim.msg.msg.CreateSummaryRecord:output_type -> openim.msg.CreateSummaryRecordResp
-	128, // 171: openim.msg.msg.DeleteSummaryRecord:output_type -> openim.msg.DeleteSummaryRecordResp
-	130, // 172: openim.msg.msg.GetSummaryRecordList:output_type -> openim.msg.GetSummaryRecordListResp
-	132, // 173: openim.msg.msg.GetSummaryRecord:output_type -> openim.msg.GetSummaryRecordResp
-	134, // 174: openim.msg.msg.SetSummaryFavorite:output_type -> openim.msg.SetSummaryFavoriteResp
-	136, // 175: openim.msg.msg.PublishSummary:output_type -> openim.msg.PublishSummaryResp
-	138, // 176: openim.msg.msg.SyncSummaryRecords:output_type -> openim.msg.SyncSummaryRecordsResp
-	140, // 177: openim.msg.msg.SetSpeechToText:output_type -> openim.msg.SetSpeechToTextResp
-	142, // 178: openim.msg.msg.SetSpeechToTextHidden:output_type -> openim.msg.SetSpeechToTextHiddenResp
-	119, // [119:179] is the sub-list for method output_type
-	59,  // [59:119] is the sub-list for method input_type
-	59,  // [59:59] is the sub-list for extension type_name
-	59,  // [59:59] is the sub-list for extension extendee
-	0,   // [0:59] is the sub-list for field type_name
+	154, // 42: openim.msg.SearchConversationMsgResp.msgs:type_name -> openim.sdkws.MsgData
+	86,  // 43: openim.msg.GetActiveConversationResp.conversations:type_name -> openim.msg.ActiveConversation
+	153, // 44: openim.msg.GetLastMessageResp.msgs:type_name -> openim.msg.GetLastMessageResp.MsgsEntry
+	160, // 45: openim.msg.LikeMsgResp.fullLikeInfo:type_name -> openim.sdkws.LikeInfo
+	98,  // 46: openim.msg.GetFavoriteListResp.favorites:type_name -> openim.msg.FavoriteMessage
+	107, // 47: openim.msg.GetGroupMessageReaderListResp.hasReadList:type_name -> openim.msg.GroupMsgReadUser
+	107, // 48: openim.msg.GetGroupMessageReaderListResp.unreadList:type_name -> openim.msg.GroupMsgReadUser
+	154, // 49: openim.msg.PinnedMessage.message:type_name -> openim.sdkws.MsgData
+	117, // 50: openim.msg.GetPinnedMessageListResp.pinnedMsgs:type_name -> openim.msg.PinnedMessage
+	123, // 51: openim.msg.GetMarkedMsgListResp.markedMsgs:type_name -> openim.msg.MarkedMsgDetail
+	126, // 52: openim.msg.GetSummaryRecordListResp.records:type_name -> openim.msg.SummaryRecord
+	126, // 53: openim.msg.GetSummaryRecordResp.record:type_name -> openim.msg.SummaryRecord
+	126, // 54: openim.msg.SyncSummaryRecordsResp.records:type_name -> openim.msg.SummaryRecord
+	154, // 55: openim.msg.GetMsgByConversationIDsResp.MsgDatasEntry.value:type_name -> openim.sdkws.MsgData
+	52,  // 56: openim.msg.GetConversationsHasReadAndMaxSeqResp.SeqsEntry.value:type_name -> openim.msg.Seqs
+	161, // 57: openim.msg.GetSeqMessageResp.MsgsEntry.value:type_name -> openim.sdkws.PullMsgs
+	161, // 58: openim.msg.GetSeqMessageResp.NotificationMsgsEntry.value:type_name -> openim.sdkws.PullMsgs
+	154, // 59: openim.msg.GetLastMessageResp.MsgsEntry.value:type_name -> openim.sdkws.MsgData
+	162, // 60: openim.msg.msg.GetMaxSeq:input_type -> openim.sdkws.GetMaxSeqReq
+	44,  // 61: openim.msg.msg.GetMaxSeqs:input_type -> openim.msg.GetMaxSeqsReq
+	45,  // 62: openim.msg.msg.GetHasReadSeqs:input_type -> openim.msg.GetHasReadSeqsReq
+	47,  // 63: openim.msg.msg.GetMsgByConversationIDs:input_type -> openim.msg.GetMsgByConversationIDsReq
+	49,  // 64: openim.msg.msg.GetConversationMaxSeq:input_type -> openim.msg.GetConversationMaxSeqReq
+	163, // 65: openim.msg.msg.PullMessageBySeqs:input_type -> openim.sdkws.PullMessageBySeqsReq
+	76,  // 66: openim.msg.msg.GetSeqMessage:input_type -> openim.msg.GetSeqMessageReq
+	79,  // 67: openim.msg.msg.GetMessageContext:input_type -> openim.msg.GetMessageContextReq
+	81,  // 68: openim.msg.msg.GetMessagePage:input_type -> openim.msg.GetMessagePageReq
+	60,  // 69: openim.msg.msg.SearchMessage:input_type -> openim.msg.SearchMessageReq
+	83,  // 70: openim.msg.msg.SearchConversationMsg:input_type -> openim.msg.SearchConversationMsgReq
+	9,   // 71: openim.msg.msg.SendMsg:input_type -> openim.msg.SendMsgReq
+	11,  // 72: openim.msg.msg.SendSimpleMsg:input_type -> openim.msg.SendSimpleMsgReq
+	73,  // 73: openim.msg.msg.SetUserConversationsMinSeq:input_type -> openim.msg.SetUserConversationsMinSeqReq
+	34,  // 74: openim.msg.msg.ClearConversationsMsg:input_type -> openim.msg.ClearConversationsMsgReq
+	36,  // 75: openim.msg.msg.UserClearAllMsg:input_type -> openim.msg.UserClearAllMsgReq
+	38,  // 76: openim.msg.msg.DeleteMsgs:input_type -> openim.msg.DeleteMsgsReq
+	42,  // 77: openim.msg.msg.DeleteMsgPhysicalBySeq:input_type -> openim.msg.DeleteMsgPhysicalBySeqReq
+	40,  // 78: openim.msg.msg.DeleteMsgPhysical:input_type -> openim.msg.DeleteMsgPhysicalReq
+	13,  // 79: openim.msg.msg.SetSendMsgStatus:input_type -> openim.msg.SetSendMsgStatusReq
+	15,  // 80: openim.msg.msg.GetSendMsgStatus:input_type -> openim.msg.GetSendMsgStatusReq
+	20,  // 81: openim.msg.msg.RevokeMsg:input_type -> openim.msg.RevokeMsgReq
+	22,  // 82: openim.msg.msg.EditMsg:input_type -> openim.msg.EditMsgReq
+	25,  // 83: openim.msg.msg.MarkMsgsAsRead:input_type -> openim.msg.MarkMsgsAsReadReq
+	27,  // 84: openim.msg.msg.MarkConversationAsRead:input_type -> openim.msg.MarkConversationAsReadReq
+	29,  // 85: openim.msg.msg.MarkConversationAsUnread:input_type -> openim.msg.MarkConversationAsUnreadReq
+	31,  // 86: openim.msg.msg.SetConversationHasReadSeq:input_type -> openim.msg.SetConversationHasReadSeqReq
+	51,  // 87: openim.msg.msg.GetConversationsHasReadAndMaxSeq:input_type -> openim.msg.GetConversationsHasReadAndMaxSeqReq
+	54,  // 88: openim.msg.msg.GetActiveUser:input_type -> openim.msg.GetActiveUserReq
+	57,  // 89: openim.msg.msg.GetActiveGroup:input_type -> openim.msg.GetActiveGroupReq
+	67,  // 90: openim.msg.msg.GetServerTime:input_type -> openim.msg.GetServerTimeReq
+	69,  // 91: openim.msg.msg.ClearMsg:input_type -> openim.msg.ClearMsgReq
+	71,  // 92: openim.msg.msg.DestructMsgs:input_type -> openim.msg.DestructMsgsReq
+	85,  // 93: openim.msg.msg.GetActiveConversation:input_type -> openim.msg.GetActiveConversationReq
+	88,  // 94: openim.msg.msg.SetUserConversationMaxSeq:input_type -> openim.msg.SetUserConversationMaxSeqReq
+	90,  // 95: openim.msg.msg.SetUserConversationMinSeq:input_type -> openim.msg.SetUserConversationMinSeqReq
+	92,  // 96: openim.msg.msg.GetLastMessageSeqByTime:input_type -> openim.msg.GetLastMessageSeqByTimeReq
+	94,  // 97: openim.msg.msg.GetLastMessage:input_type -> openim.msg.GetLastMessageReq
+	96,  // 98: openim.msg.msg.LikeMessage:input_type -> openim.msg.LikeMsgReq
+	96,  // 99: openim.msg.msg.UnLikeMessage:input_type -> openim.msg.LikeMsgReq
+	108, // 100: openim.msg.msg.GetGroupMessageReaderList:input_type -> openim.msg.GetGroupMessageReaderListReq
+	99,  // 101: openim.msg.msg.AddFavorite:input_type -> openim.msg.AddFavoriteReq
+	101, // 102: openim.msg.msg.DeleteFavorite:input_type -> openim.msg.DeleteFavoriteReq
+	103, // 103: openim.msg.msg.GetFavoriteList:input_type -> openim.msg.GetFavoriteListReq
+	105, // 104: openim.msg.msg.UpdateFavorite:input_type -> openim.msg.UpdateFavoriteReq
+	110, // 105: openim.msg.msg.PinMessage:input_type -> openim.msg.PinMessageReq
+	112, // 106: openim.msg.msg.UnpinMessage:input_type -> openim.msg.UnpinMessageReq
+	114, // 107: openim.msg.msg.SetPinnedMessageHidden:input_type -> openim.msg.SetPinnedMessageHiddenReq
+	116, // 108: openim.msg.msg.GetPinnedMessageList:input_type -> openim.msg.GetPinnedMessageListReq
+	119, // 109: openim.msg.msg.MarkMessage:input_type -> openim.msg.MarkMsgReq
+	121, // 110: openim.msg.msg.UnmarkMessage:input_type -> openim.msg.UnmarkMsgReq
+	124, // 111: openim.msg.msg.GetMarkedMessageList:input_type -> openim.msg.GetMarkedMsgListReq
+	127, // 112: openim.msg.msg.CreateSummaryRecord:input_type -> openim.msg.CreateSummaryRecordReq
+	129, // 113: openim.msg.msg.DeleteSummaryRecord:input_type -> openim.msg.DeleteSummaryRecordReq
+	131, // 114: openim.msg.msg.GetSummaryRecordList:input_type -> openim.msg.GetSummaryRecordListReq
+	133, // 115: openim.msg.msg.GetSummaryRecord:input_type -> openim.msg.GetSummaryRecordReq
+	135, // 116: openim.msg.msg.SetSummaryFavorite:input_type -> openim.msg.SetSummaryFavoriteReq
+	137, // 117: openim.msg.msg.PublishSummary:input_type -> openim.msg.PublishSummaryReq
+	139, // 118: openim.msg.msg.SyncSummaryRecords:input_type -> openim.msg.SyncSummaryRecordsReq
+	141, // 119: openim.msg.msg.SetSpeechToText:input_type -> openim.msg.SetSpeechToTextReq
+	143, // 120: openim.msg.msg.SetSpeechToTextHidden:input_type -> openim.msg.SetSpeechToTextHiddenReq
+	164, // 121: openim.msg.msg.GetMaxSeq:output_type -> openim.sdkws.GetMaxSeqResp
+	46,  // 122: openim.msg.msg.GetMaxSeqs:output_type -> openim.msg.SeqsInfoResp
+	46,  // 123: openim.msg.msg.GetHasReadSeqs:output_type -> openim.msg.SeqsInfoResp
+	48,  // 124: openim.msg.msg.GetMsgByConversationIDs:output_type -> openim.msg.GetMsgByConversationIDsResp
+	50,  // 125: openim.msg.msg.GetConversationMaxSeq:output_type -> openim.msg.GetConversationMaxSeqResp
+	165, // 126: openim.msg.msg.PullMessageBySeqs:output_type -> openim.sdkws.PullMessageBySeqsResp
+	77,  // 127: openim.msg.msg.GetSeqMessage:output_type -> openim.msg.GetSeqMessageResp
+	80,  // 128: openim.msg.msg.GetMessageContext:output_type -> openim.msg.GetMessageContextResp
+	82,  // 129: openim.msg.msg.GetMessagePage:output_type -> openim.msg.GetMessagePageResp
+	63,  // 130: openim.msg.msg.SearchMessage:output_type -> openim.msg.SearchMessageResp
+	84,  // 131: openim.msg.msg.SearchConversationMsg:output_type -> openim.msg.SearchConversationMsgResp
+	10,  // 132: openim.msg.msg.SendMsg:output_type -> openim.msg.SendMsgResp
+	12,  // 133: openim.msg.msg.SendSimpleMsg:output_type -> openim.msg.SendSimpleMsgResp
+	74,  // 134: openim.msg.msg.SetUserConversationsMinSeq:output_type -> openim.msg.SetUserConversationsMinSeqResp
+	35,  // 135: openim.msg.msg.ClearConversationsMsg:output_type -> openim.msg.ClearConversationsMsgResp
+	37,  // 136: openim.msg.msg.UserClearAllMsg:output_type -> openim.msg.UserClearAllMsgResp
+	39,  // 137: openim.msg.msg.DeleteMsgs:output_type -> openim.msg.DeleteMsgsResp
+	43,  // 138: openim.msg.msg.DeleteMsgPhysicalBySeq:output_type -> openim.msg.DeleteMsgPhysicalBySeqResp
+	41,  // 139: openim.msg.msg.DeleteMsgPhysical:output_type -> openim.msg.DeleteMsgPhysicalResp
+	14,  // 140: openim.msg.msg.SetSendMsgStatus:output_type -> openim.msg.SetSendMsgStatusResp
+	16,  // 141: openim.msg.msg.GetSendMsgStatus:output_type -> openim.msg.GetSendMsgStatusResp
+	21,  // 142: openim.msg.msg.RevokeMsg:output_type -> openim.msg.RevokeMsgResp
+	23,  // 143: openim.msg.msg.EditMsg:output_type -> openim.msg.EditMsgResp
+	26,  // 144: openim.msg.msg.MarkMsgsAsRead:output_type -> openim.msg.MarkMsgsAsReadResp
+	28,  // 145: openim.msg.msg.MarkConversationAsRead:output_type -> openim.msg.MarkConversationAsReadResp
+	30,  // 146: openim.msg.msg.MarkConversationAsUnread:output_type -> openim.msg.MarkConversationAsUnreadResp
+	32,  // 147: openim.msg.msg.SetConversationHasReadSeq:output_type -> openim.msg.SetConversationHasReadSeqResp
+	53,  // 148: openim.msg.msg.GetConversationsHasReadAndMaxSeq:output_type -> openim.msg.GetConversationsHasReadAndMaxSeqResp
+	56,  // 149: openim.msg.msg.GetActiveUser:output_type -> openim.msg.GetActiveUserResp
+	59,  // 150: openim.msg.msg.GetActiveGroup:output_type -> openim.msg.GetActiveGroupResp
+	68,  // 151: openim.msg.msg.GetServerTime:output_type -> openim.msg.GetServerTimeResp
+	70,  // 152: openim.msg.msg.ClearMsg:output_type -> openim.msg.ClearMsgResp
+	72,  // 153: openim.msg.msg.DestructMsgs:output_type -> openim.msg.DestructMsgsResp
+	87,  // 154: openim.msg.msg.GetActiveConversation:output_type -> openim.msg.GetActiveConversationResp
+	89,  // 155: openim.msg.msg.SetUserConversationMaxSeq:output_type -> openim.msg.SetUserConversationMaxSeqResp
+	91,  // 156: openim.msg.msg.SetUserConversationMinSeq:output_type -> openim.msg.SetUserConversationMinSeqResp
+	93,  // 157: openim.msg.msg.GetLastMessageSeqByTime:output_type -> openim.msg.GetLastMessageSeqByTimeResp
+	95,  // 158: openim.msg.msg.GetLastMessage:output_type -> openim.msg.GetLastMessageResp
+	97,  // 159: openim.msg.msg.LikeMessage:output_type -> openim.msg.LikeMsgResp
+	97,  // 160: openim.msg.msg.UnLikeMessage:output_type -> openim.msg.LikeMsgResp
+	109, // 161: openim.msg.msg.GetGroupMessageReaderList:output_type -> openim.msg.GetGroupMessageReaderListResp
+	100, // 162: openim.msg.msg.AddFavorite:output_type -> openim.msg.AddFavoriteResp
+	102, // 163: openim.msg.msg.DeleteFavorite:output_type -> openim.msg.DeleteFavoriteResp
+	104, // 164: openim.msg.msg.GetFavoriteList:output_type -> openim.msg.GetFavoriteListResp
+	106, // 165: openim.msg.msg.UpdateFavorite:output_type -> openim.msg.UpdateFavoriteResp
+	111, // 166: openim.msg.msg.PinMessage:output_type -> openim.msg.PinMessageResp
+	113, // 167: openim.msg.msg.UnpinMessage:output_type -> openim.msg.UnpinMessageResp
+	115, // 168: openim.msg.msg.SetPinnedMessageHidden:output_type -> openim.msg.SetPinnedMessageHiddenResp
+	118, // 169: openim.msg.msg.GetPinnedMessageList:output_type -> openim.msg.GetPinnedMessageListResp
+	120, // 170: openim.msg.msg.MarkMessage:output_type -> openim.msg.MarkMsgResp
+	122, // 171: openim.msg.msg.UnmarkMessage:output_type -> openim.msg.UnmarkMsgResp
+	125, // 172: openim.msg.msg.GetMarkedMessageList:output_type -> openim.msg.GetMarkedMsgListResp
+	128, // 173: openim.msg.msg.CreateSummaryRecord:output_type -> openim.msg.CreateSummaryRecordResp
+	130, // 174: openim.msg.msg.DeleteSummaryRecord:output_type -> openim.msg.DeleteSummaryRecordResp
+	132, // 175: openim.msg.msg.GetSummaryRecordList:output_type -> openim.msg.GetSummaryRecordListResp
+	134, // 176: openim.msg.msg.GetSummaryRecord:output_type -> openim.msg.GetSummaryRecordResp
+	136, // 177: openim.msg.msg.SetSummaryFavorite:output_type -> openim.msg.SetSummaryFavoriteResp
+	138, // 178: openim.msg.msg.PublishSummary:output_type -> openim.msg.PublishSummaryResp
+	140, // 179: openim.msg.msg.SyncSummaryRecords:output_type -> openim.msg.SyncSummaryRecordsResp
+	142, // 180: openim.msg.msg.SetSpeechToText:output_type -> openim.msg.SetSpeechToTextResp
+	144, // 181: openim.msg.msg.SetSpeechToTextHidden:output_type -> openim.msg.SetSpeechToTextHiddenResp
+	121, // [121:182] is the sub-list for method output_type
+	60,  // [60:121] is the sub-list for method input_type
+	60,  // [60:60] is the sub-list for extension type_name
+	60,  // [60:60] is the sub-list for extension extendee
+	0,   // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_msg_msg_proto_init() }
@@ -9775,7 +9966,7 @@ func file_msg_msg_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_msg_msg_proto_rawDesc), len(file_msg_msg_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   149,
+			NumMessages:   151,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
