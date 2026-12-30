@@ -1729,6 +1729,86 @@ func (x *ScheduleProposalBlock) GetExpiresAt() int64 {
 	return 0
 }
 
+// 取消定时任务的确认卡：用户在聊天里让员工取消定时任务，im-server 以员工身份发到这个聊天，一条消息一张、只对应一个任务。
+// 不是 Block：旧 SDK 严格解析 215，遇到不认识的块整条都显示不出来。所以 215 里只有一段给旧客户端看的文字，
+// 这张卡以 JSON 放在消息 ex 的 scheduleCancel 里；认得它的客户端画卡片、不显示那段文字。
+// 任务名、时间、发到哪里只是发卡时的样子，状态和能不能操作以 /agent/schedule/get 查到的为准
+type ScheduleCancelCard struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ScheduleID       string                 `protobuf:"bytes,1,opt,name=scheduleID,proto3" json:"scheduleID"`             // 定时任务的 taskID，1–64 字节
+	Name             string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name"`                         // 任务名，1–64 个字符
+	ScheduleText     string                 `protobuf:"bytes,3,opt,name=scheduleText,proto3" json:"scheduleText"`         // 展示用时间，例如「每天 09:00」，最多 64 个字符
+	DeliveryKind     string                 `protobuf:"bytes,4,opt,name=deliveryKind,proto3" json:"deliveryKind"`         // 结果发到：none | single | group
+	DeliveryTargetID string                 `protobuf:"bytes,5,opt,name=deliveryTargetID,proto3" json:"deliveryTargetID"` // single 为 userID，group 为群 ID，none 为空
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ScheduleCancelCard) Reset() {
+	*x = ScheduleCancelCard{}
+	mi := &file_assistant_assistant_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScheduleCancelCard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScheduleCancelCard) ProtoMessage() {}
+
+func (x *ScheduleCancelCard) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_assistant_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScheduleCancelCard.ProtoReflect.Descriptor instead.
+func (*ScheduleCancelCard) Descriptor() ([]byte, []int) {
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ScheduleCancelCard) GetScheduleID() string {
+	if x != nil {
+		return x.ScheduleID
+	}
+	return ""
+}
+
+func (x *ScheduleCancelCard) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ScheduleCancelCard) GetScheduleText() string {
+	if x != nil {
+		return x.ScheduleText
+	}
+	return ""
+}
+
+func (x *ScheduleCancelCard) GetDeliveryKind() string {
+	if x != nil {
+		return x.DeliveryKind
+	}
+	return ""
+}
+
+func (x *ScheduleCancelCard) GetDeliveryTargetID() string {
+	if x != nil {
+		return x.DeliveryTargetID
+	}
+	return ""
+}
+
 // 此引用不赋予操作权；详情与有效操作人由受保护接口返回。
 // state / outcome / actorUserID / decidedAt / confirmerUserID / questionType / answerSummary / resolvedBy 只能由服务端按交互记录写入，
 // 执行端不能自行伪造（questionType、answerSummary、resolvedBy 执行端写快照时不用带，带了也按服务端的为准）；
@@ -1761,7 +1841,7 @@ type InteractionRef struct {
 
 func (x *InteractionRef) Reset() {
 	*x = InteractionRef{}
-	mi := &file_assistant_assistant_proto_msgTypes[12]
+	mi := &file_assistant_assistant_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +1853,7 @@ func (x *InteractionRef) String() string {
 func (*InteractionRef) ProtoMessage() {}
 
 func (x *InteractionRef) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[12]
+	mi := &file_assistant_assistant_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +1866,7 @@ func (x *InteractionRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InteractionRef.ProtoReflect.Descriptor instead.
 func (*InteractionRef) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{12}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *InteractionRef) GetInteractionID() string {
@@ -1892,7 +1972,7 @@ type ReceiptBlock struct {
 
 func (x *ReceiptBlock) Reset() {
 	*x = ReceiptBlock{}
-	mi := &file_assistant_assistant_proto_msgTypes[13]
+	mi := &file_assistant_assistant_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1904,7 +1984,7 @@ func (x *ReceiptBlock) String() string {
 func (*ReceiptBlock) ProtoMessage() {}
 
 func (x *ReceiptBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[13]
+	mi := &file_assistant_assistant_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1917,7 +1997,7 @@ func (x *ReceiptBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReceiptBlock.ProtoReflect.Descriptor instead.
 func (*ReceiptBlock) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{13}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReceiptBlock) GetDeliveryID() string {
@@ -1958,7 +2038,7 @@ type NoticeBlock struct {
 
 func (x *NoticeBlock) Reset() {
 	*x = NoticeBlock{}
-	mi := &file_assistant_assistant_proto_msgTypes[14]
+	mi := &file_assistant_assistant_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1970,7 +2050,7 @@ func (x *NoticeBlock) String() string {
 func (*NoticeBlock) ProtoMessage() {}
 
 func (x *NoticeBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[14]
+	mi := &file_assistant_assistant_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1983,7 +2063,7 @@ func (x *NoticeBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoticeBlock.ProtoReflect.Descriptor instead.
 func (*NoticeBlock) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{14}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *NoticeBlock) GetCode() string {
@@ -2025,7 +2105,7 @@ type AssistantStreamNotification struct {
 
 func (x *AssistantStreamNotification) Reset() {
 	*x = AssistantStreamNotification{}
-	mi := &file_assistant_assistant_proto_msgTypes[15]
+	mi := &file_assistant_assistant_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2037,7 +2117,7 @@ func (x *AssistantStreamNotification) String() string {
 func (*AssistantStreamNotification) ProtoMessage() {}
 
 func (x *AssistantStreamNotification) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[15]
+	mi := &file_assistant_assistant_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2050,7 +2130,7 @@ func (x *AssistantStreamNotification) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantStreamNotification.ProtoReflect.Descriptor instead.
 func (*AssistantStreamNotification) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{15}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AssistantStreamNotification) GetConversationID() string {
@@ -2170,7 +2250,7 @@ type ProgressDelta struct {
 
 func (x *ProgressDelta) Reset() {
 	*x = ProgressDelta{}
-	mi := &file_assistant_assistant_proto_msgTypes[16]
+	mi := &file_assistant_assistant_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2182,7 +2262,7 @@ func (x *ProgressDelta) String() string {
 func (*ProgressDelta) ProtoMessage() {}
 
 func (x *ProgressDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[16]
+	mi := &file_assistant_assistant_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2195,7 +2275,7 @@ func (x *ProgressDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProgressDelta.ProtoReflect.Descriptor instead.
 func (*ProgressDelta) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{16}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ProgressDelta) GetPhase() string {
@@ -2239,7 +2319,7 @@ type AssistantMessageChangedNotification struct {
 
 func (x *AssistantMessageChangedNotification) Reset() {
 	*x = AssistantMessageChangedNotification{}
-	mi := &file_assistant_assistant_proto_msgTypes[17]
+	mi := &file_assistant_assistant_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2331,7 @@ func (x *AssistantMessageChangedNotification) String() string {
 func (*AssistantMessageChangedNotification) ProtoMessage() {}
 
 func (x *AssistantMessageChangedNotification) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[17]
+	mi := &file_assistant_assistant_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2344,7 @@ func (x *AssistantMessageChangedNotification) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use AssistantMessageChangedNotification.ProtoReflect.Descriptor instead.
 func (*AssistantMessageChangedNotification) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{17}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AssistantMessageChangedNotification) GetEventID() string {
@@ -2310,7 +2390,7 @@ type ControlAction struct {
 
 func (x *ControlAction) Reset() {
 	*x = ControlAction{}
-	mi := &file_assistant_assistant_proto_msgTypes[18]
+	mi := &file_assistant_assistant_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2322,7 +2402,7 @@ func (x *ControlAction) String() string {
 func (*ControlAction) ProtoMessage() {}
 
 func (x *ControlAction) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_assistant_proto_msgTypes[18]
+	mi := &file_assistant_assistant_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2335,7 +2415,7 @@ func (x *ControlAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlAction.ProtoReflect.Descriptor instead.
 func (*ControlAction) Descriptor() ([]byte, []int) {
-	return file_assistant_assistant_proto_rawDescGZIP(), []int{18}
+	return file_assistant_assistant_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ControlAction) GetTaskID() string {
@@ -2481,7 +2561,15 @@ const file_assistant_assistant_proto_rawDesc = "" +
 	"\fdeliveryKind\x18\x05 \x01(\tR\fdeliveryKind\x12*\n" +
 	"\x10deliveryTargetID\x18\x06 \x01(\tR\x10deliveryTargetID\x12(\n" +
 	"\x0finitiatorUserID\x18\a \x01(\tR\x0finitiatorUserID\x12\x1c\n" +
-	"\texpiresAt\x18\b \x01(\x03R\texpiresAt\"\xbb\x05\n" +
+	"\texpiresAt\x18\b \x01(\x03R\texpiresAt\"\xbc\x01\n" +
+	"\x12ScheduleCancelCard\x12\x1e\n" +
+	"\n" +
+	"scheduleID\x18\x01 \x01(\tR\n" +
+	"scheduleID\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\"\n" +
+	"\fscheduleText\x18\x03 \x01(\tR\fscheduleText\x12\"\n" +
+	"\fdeliveryKind\x18\x04 \x01(\tR\fdeliveryKind\x12*\n" +
+	"\x10deliveryTargetID\x18\x05 \x01(\tR\x10deliveryTargetID\"\xbb\x05\n" +
 	"\x0eInteractionRef\x12$\n" +
 	"\rinteractionID\x18\x01 \x01(\tR\rinteractionID\x125\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.openim.assistant.InteractionKindR\x04kind\x12\x1a\n" +
@@ -2634,7 +2722,7 @@ func file_assistant_assistant_proto_rawDescGZIP() []byte {
 }
 
 var file_assistant_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_assistant_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_assistant_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_assistant_assistant_proto_goTypes = []any{
 	(RunStatus)(0),                              // 0: openim.assistant.RunStatus
 	(StepKind)(0),                               // 1: openim.assistant.StepKind
@@ -2658,13 +2746,14 @@ var file_assistant_assistant_proto_goTypes = []any{
 	(*SourcesBlock)(nil),                        // 19: openim.assistant.SourcesBlock
 	(*DocCardBlock)(nil),                        // 20: openim.assistant.DocCardBlock
 	(*ScheduleProposalBlock)(nil),               // 21: openim.assistant.ScheduleProposalBlock
-	(*InteractionRef)(nil),                      // 22: openim.assistant.InteractionRef
-	(*ReceiptBlock)(nil),                        // 23: openim.assistant.ReceiptBlock
-	(*NoticeBlock)(nil),                         // 24: openim.assistant.NoticeBlock
-	(*AssistantStreamNotification)(nil),         // 25: openim.assistant.AssistantStreamNotification
-	(*ProgressDelta)(nil),                       // 26: openim.assistant.ProgressDelta
-	(*AssistantMessageChangedNotification)(nil), // 27: openim.assistant.AssistantMessageChangedNotification
-	(*ControlAction)(nil),                       // 28: openim.assistant.ControlAction
+	(*ScheduleCancelCard)(nil),                  // 22: openim.assistant.ScheduleCancelCard
+	(*InteractionRef)(nil),                      // 23: openim.assistant.InteractionRef
+	(*ReceiptBlock)(nil),                        // 24: openim.assistant.ReceiptBlock
+	(*NoticeBlock)(nil),                         // 25: openim.assistant.NoticeBlock
+	(*AssistantStreamNotification)(nil),         // 26: openim.assistant.AssistantStreamNotification
+	(*ProgressDelta)(nil),                       // 27: openim.assistant.ProgressDelta
+	(*AssistantMessageChangedNotification)(nil), // 28: openim.assistant.AssistantMessageChangedNotification
+	(*ControlAction)(nil),                       // 29: openim.assistant.ControlAction
 }
 var file_assistant_assistant_proto_depIdxs = []int32{
 	0,  // 0: openim.assistant.AssistantElem.status:type_name -> openim.assistant.RunStatus
@@ -2674,9 +2763,9 @@ var file_assistant_assistant_proto_depIdxs = []int32{
 	14, // 4: openim.assistant.Block.progress:type_name -> openim.assistant.ProgressBlock
 	17, // 5: openim.assistant.Block.attachment:type_name -> openim.assistant.AttachmentBlock
 	19, // 6: openim.assistant.Block.sources:type_name -> openim.assistant.SourcesBlock
-	22, // 7: openim.assistant.Block.interaction:type_name -> openim.assistant.InteractionRef
-	23, // 8: openim.assistant.Block.receipt:type_name -> openim.assistant.ReceiptBlock
-	24, // 9: openim.assistant.Block.notice:type_name -> openim.assistant.NoticeBlock
+	23, // 7: openim.assistant.Block.interaction:type_name -> openim.assistant.InteractionRef
+	24, // 8: openim.assistant.Block.receipt:type_name -> openim.assistant.ReceiptBlock
+	25, // 9: openim.assistant.Block.notice:type_name -> openim.assistant.NoticeBlock
 	20, // 10: openim.assistant.Block.docCard:type_name -> openim.assistant.DocCardBlock
 	21, // 11: openim.assistant.Block.scheduleProposal:type_name -> openim.assistant.ScheduleProposalBlock
 	15, // 12: openim.assistant.ProgressBlock.steps:type_name -> openim.assistant.ProcessStep
@@ -2690,7 +2779,7 @@ var file_assistant_assistant_proto_depIdxs = []int32{
 	6,  // 20: openim.assistant.InteractionRef.questionType:type_name -> openim.assistant.InteractionQuestionType
 	7,  // 21: openim.assistant.InteractionRef.resolvedBy:type_name -> openim.assistant.InteractionResolver
 	8,  // 22: openim.assistant.ReceiptBlock.status:type_name -> openim.assistant.DeliveryStatus
-	26, // 23: openim.assistant.AssistantStreamNotification.progress:type_name -> openim.assistant.ProgressDelta
+	27, // 23: openim.assistant.AssistantStreamNotification.progress:type_name -> openim.assistant.ProgressDelta
 	15, // 24: openim.assistant.ProgressDelta.step:type_name -> openim.assistant.ProcessStep
 	16, // 25: openim.assistant.ProgressDelta.counts:type_name -> openim.assistant.ProcessCounts
 	10, // 26: openim.assistant.AssistantMessageChangedNotification.snapshot:type_name -> openim.assistant.AssistantElem
@@ -2720,8 +2809,8 @@ func file_assistant_assistant_proto_init() {
 		(*Block_ScheduleProposal)(nil),
 	}
 	file_assistant_assistant_proto_msgTypes[7].OneofWrappers = []any{}
-	file_assistant_assistant_proto_msgTypes[12].OneofWrappers = []any{}
-	file_assistant_assistant_proto_msgTypes[15].OneofWrappers = []any{
+	file_assistant_assistant_proto_msgTypes[13].OneofWrappers = []any{}
+	file_assistant_assistant_proto_msgTypes[16].OneofWrappers = []any{
 		(*AssistantStreamNotification_TextDelta)(nil),
 		(*AssistantStreamNotification_Progress)(nil),
 	}
@@ -2731,7 +2820,7 @@ func file_assistant_assistant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_assistant_assistant_proto_rawDesc), len(file_assistant_assistant_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   19,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

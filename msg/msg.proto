@@ -476,6 +476,35 @@ message GetMessagePageResp {
   MessageWindowPage page = 1;
 }
 
+// 会话内检索服务端历史消息（聊天记录面板的全部/媒体/文件/链接）。
+// 只在用户的可读范围内查找，按 seq 从新到旧分页；只读，不推进同步游标或已读位置。
+// 关键词只对消息原文做不区分大小写的粗筛，客户端按解析后的字段再精确过滤。
+message SearchConversationMsgReq {
+  string userID = 1;
+  string conversationID = 2;
+  // 要查找的消息类型，必填，1-64 个
+  repeated int32 contentTypes = 3;
+  // 关键词，可选，最多 5 个，每个最多 100 个字符
+  repeated string keywords = 4;
+  // 关键词匹配方式：0 任意一个，1 全部
+  int32 keywordMatchType = 5;
+  // 发送人，可选，最多 100 个
+  repeated string senderUserIDs = 6;
+  // 只查 seq 小于 cursor 的消息；0 表示从最新一条开始
+  int64 cursor = 7;
+  // 本页最多返回的消息数，取值 1-100
+  int32 limit = 8;
+}
+
+message SearchConversationMsgResp {
+  // 命中的消息，seq 从大到小；删除、撤回的不返回
+  repeated sdkws.MsgData msgs = 1;
+  // 下一页传入的游标：本次已查过 seq >= cursor 的部分。一页可能少于 limit 甚至为空，isEnd 为 false 时继续查
+  int64 cursor = 2;
+  // 已查到用户可读范围的最早处
+  bool isEnd = 3;
+}
+
 message GetActiveConversationReq {
   repeated string conversationIDs = 1;
   int64 limit = 2;
@@ -941,6 +970,7 @@ service msg {
   //按方向分页读取消息（消息窗口的双向分页）
   rpc GetMessagePage(GetMessagePageReq) returns (GetMessagePageResp);
   rpc SearchMessage(SearchMessageReq) returns (SearchMessageResp);
+  rpc SearchConversationMsg(SearchConversationMsgReq) returns (SearchConversationMsgResp);
   //发送消息
   rpc SendMsg(SendMsgReq) returns (SendMsgResp);
   //简易发送消息

@@ -6591,6 +6591,8 @@ type ScheduleNotificationTips struct {
 	RepeatInfo       *ScheduleNotificationRepeatInfo      `protobuf:"bytes,28,opt,name=repeatInfo,proto3,oneof" json:"repeatInfo"`             // 重复规则
 	Attendees        []*ScheduleNotificationAttendeeInfo  `protobuf:"bytes,29,rep,name=attendees,proto3" json:"attendees"`                     // 参与者列表
 	Reminders        []int32                              `protobuf:"varint,30,rep,packed,name=reminders,proto3" json:"reminders"`             // 提醒类型列表（可多选）：0=开始时 1=5分钟前 2=15分钟前 3=1小时前 4=1天前
+	IsPrivate        *bool                                `protobuf:"varint,31,opt,name=isPrivate,proto3,oneof" json:"isPrivate"`              // 仅参与人可见（私密）
+	DetailHidden     *bool                                `protobuf:"varint,32,opt,name=detailHidden,proto3,oneof" json:"detailHidden"`        // 本条通知隐藏了详情（私密日程对非参与人，或仅忙闲共享）
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -6833,6 +6835,20 @@ func (x *ScheduleNotificationTips) GetReminders() []int32 {
 		return x.Reminders
 	}
 	return nil
+}
+
+func (x *ScheduleNotificationTips) GetIsPrivate() bool {
+	if x != nil && x.IsPrivate != nil {
+		return *x.IsPrivate
+	}
+	return false
+}
+
+func (x *ScheduleNotificationTips) GetDetailHidden() bool {
+	if x != nil && x.DetailHidden != nil {
+		return *x.DetailHidden
+	}
+	return false
 }
 
 // ////////////////////conversation/////////////////////
@@ -10209,7 +10225,7 @@ const file_sdkws_sdkws_proto_rawDesc = "" +
 	"\x13callReminderUserIDs\x18\v \x03(\tR\x13callReminderUserIDs\x12\x1e\n" +
 	"\n" +
 	"muteOnJoin\x18\f \x01(\x05R\n" +
-	"muteOnJoin\"\x9b\f\n" +
+	"muteOnJoin\"\x86\r\n" +
 	"\x18ScheduleNotificationTips\x12&\n" +
 	"\x0eoperatorUserID\x18\x01 \x01(\tR\x0eoperatorUserID\x12\x1e\n" +
 	"\n" +
@@ -10250,7 +10266,9 @@ const file_sdkws_sdkws_proto_rawDesc = "" +
 	"repeatInfo\x18\x1c \x01(\v2,.openim.sdkws.ScheduleNotificationRepeatInfoH\x13R\n" +
 	"repeatInfo\x88\x01\x01\x12L\n" +
 	"\tattendees\x18\x1d \x03(\v2..openim.sdkws.ScheduleNotificationAttendeeInfoR\tattendees\x12\x1c\n" +
-	"\treminders\x18\x1e \x03(\x05R\tremindersB\x12\n" +
+	"\treminders\x18\x1e \x03(\x05R\treminders\x12!\n" +
+	"\tisPrivate\x18\x1f \x01(\bH\x14R\tisPrivate\x88\x01\x01\x12'\n" +
+	"\fdetailHidden\x18  \x01(\bH\x15R\fdetailHidden\x88\x01\x01B\x12\n" +
 	"\x10_creatorNicknameB\t\n" +
 	"\a_statusB\r\n" +
 	"\v_createTimeB\b\n" +
@@ -10272,7 +10290,10 @@ const file_sdkws_sdkws_proto_rawDesc = "" +
 	"\x10_meetingSettingsB\x0e\n" +
 	"\f_isTemporaryB\x13\n" +
 	"\x11_meetingMinutesIDB\r\n" +
-	"\v_repeatInfo\"`\n" +
+	"\v_repeatInfoB\f\n" +
+	"\n" +
+	"_isPrivateB\x0f\n" +
+	"\r_detailHidden\"`\n" +
 	"\x16ConversationUpdateTips\x12\x16\n" +
 	"\x06userID\x18\x01 \x01(\tR\x06userID\x12.\n" +
 	"\x12conversationIDList\x18\x02 \x03(\tR\x12conversationIDList\"\x92\x01\n" +

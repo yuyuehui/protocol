@@ -687,6 +687,12 @@ service oa {
   rpc GetMembersByCompanyAndDepartment(GetMembersByCompanyAndDepartmentReq) returns (GetMembersByCompanyAndDepartmentResp);
   // 后台管理：根据企业ID和部门ID获取所有人员（包含更多字段和搜索条件）
   rpc GetAdminMembersByCompanyAndDepartment(GetAdminMembersByCompanyAndDepartmentReq) returns (GetAdminMembersByCompanyAndDepartmentResp);
+  // 企业通讯录搜索（前台用）：在全集团所有企业里按关键词搜人员和部门，服务端匹配、排序、分页
+  rpc SearchOrganization(SearchOrganizationReq) returns (SearchOrganizationResp);
+  // 企业通讯录增量同步（前台用，SDK 本地缓存）：按客户端版本返回之后变化的部门和人员，版本无效或过旧时返回全量
+  rpc GetIncrementalOrganization(GetIncrementalOrganizationReq) returns (GetIncrementalOrganizationResp);
+  // 组织数据有变化（OA 同步、后台编辑部门或员工资料后调用，仅 IM 管理员）：触发服务端比对生成新版本并通知在线客户端
+  rpc NotifyOrganizationChanged(NotifyOrganizationChangedReq) returns (NotifyOrganizationChangedResp);
 
   // ========== 职位相关接口 ==========
   // 创建职位
@@ -735,3 +741,118 @@ service oa {
   rpc SyncOAUserToChat(SyncOADataToChatReq) returns (SyncOADataToChatResp);
 }
 
+// ==================== 企业通讯录搜索 ====================
+
+// SearchOrganizationReq 企业通讯录搜索请求。范围为全集团所有企业（结果带 companyID）。
+// 人员匹配昵称、拼音全拼、拼音首字母、工号、邮箱、用户ID；部门匹配全称、简称、编码。
+// 不返回离职人员和已撤销部门。
+message SearchOrganizationReq {
+  string keyword = 1;                             // 关键词；空格、逗号、顿号分隔多个，匹配任意一个即可；个数不限，每个最多 50 字符
+  openim.sdkws.RequestPagination pagination = 2;  // 分页；默认第 1 页 20 条，每页最多 100 条
+}
+
+// SearchOrganizationResp 企业通讯录搜索响应
+message SearchOrganizationResp {
+  uint32 total = 1;                          // 匹配总数（人员、部门各最多 500 个候选）
+  repeated SearchOrganizationItem items = 2; // 本页结果，按相关度排序
+}
+
+// SearchOrganizationItem 搜索结果项
+message SearchOrganizationItem {
+  int32 type = 1;                  // 类型：1=人员，2=部门（与 DepartmentTreeItem 一致）
+  MemberInfo member = 2;           // 人员信息（type=1 时有效）
+  DepartmentItem department = 3;   // 部门信息（type=2 时有效）
+  repeated string path = 4;        // 所在路径：企业名、一级部门……直到上级部门，不含自身
+  int32 companyID = 5;             // 所属企业（全集团搜索时区分是哪家）
+}
+
+// ==================== 企业通讯录增量同步 ====================
+//
+// 同步范围为全集团：所有企业、所有部门、「我的联系人」与所有企业在职员工的并集，全集团一个版本。
+// 人员与「人在哪家企业、哪个部门、什么职位」分开：OrgMember 是人，OrgMembership 是归属（企业 + 用户 唯一），
+// 一个人可以有多条归属（一人多企业）。不含手机号。
+
+// OrgCompany 企业
+message OrgCompany {
+  int32 companyID = 1;
+  string companyName = 2;
+  string companyShortName = 3;
+  int32 parentCompanyID = 4;
+  int32 showOrder = 5;
+}
+
+// OrgDepartment 部门（只含同步字段）
+message OrgDepartment {
+  int32 departmentID = 1;
+  string departmentCode = 2;
+  string departmentName = 3;
+  string departmentShortName = 4;
+  int32 companyID = 5;
+  int32 parentDepartmentID = 6;
+  int32 showOrder = 7;
+}
+
+// OrgMember 人（只含同步字段，不含手机号；在线状态另查）。范围为「我的联系人」与所有企业在职员工的并集；
+// 在哪家企业、哪个部门见 OrgMembership。推送机器人不在其中。
+message OrgMember {
+  reserved 7 to 11, 19;       // 原 workCode、companyID、departmentID、jobTitleID、jobTitle、inOrganization，已移到 OrgMembership
+  string userID = 1;
+  string nickname = 2;
+  string faceURL = 3;
+  string pinyin = 4;          // 昵称拼音（连续小写）
+  string pinyinInitials = 5;  // 拼音首字母
+  string email = 6;
+  int32 gender = 12;          // 0-未知，1-男，2-女
+  string ex = 13;             // 用户扩展信息（user.ex）
+  int64 createTime = 14;      // 用户创建时间（毫秒）
+  string signature = 15;      // 用户签名
+  string jobName = 16;        // 职位名称（user.job_name）
+  int32 kind = 17;            // 账号类型：1-员工，2-数字员工（bot_）
+  bool inContacts = 18;       // 属于「我的联系人」（用户表里的普通账号，状态 0/1/2/3/8 或未设置；不含推送机器人）
+}
+
+// OrgMembership 归属：人在某家企业的部门、职位、工号（企业 + 用户 唯一）
+message OrgMembership {
+  int32 companyID = 1;
+  string userID = 2;
+  int32 departmentID = 3;
+  int32 jobTitleID = 4;
+  string jobTitle = 5;
+  string workCode = 6;        // 工号
+}
+
+// OrgMembershipKey 归属的主键
+message OrgMembershipKey {
+  int32 companyID = 1;
+  string userID = 2;
+}
+
+// GetIncrementalOrganizationReq 企业通讯录与联系人增量同步请求（全集团一个版本）
+message GetIncrementalOrganizationReq {
+  string versionID = 1;  // 客户端本地记录的版本日志 ID；首次为空
+  uint64 version = 2;    // 客户端本地版本号
+}
+
+// GetIncrementalOrganizationResp 企业通讯录与联系人增量同步响应
+message GetIncrementalOrganizationResp {
+  reserved 4, 5;                             // 原 companyID、companyName（改为全集团同步）
+  bool full = 1;                             // true：客户端清空本地组织数据后用本次结果重建
+  string versionID = 2;                      // 最新版本日志 ID
+  uint64 version = 3;                        // 最新版本号
+  repeated OrgDepartment departments = 6;    // 新增和修改的部门（full 时为全部）
+  repeated OrgMember members = 7;            // 新增和修改的人（full 时为全部）
+  repeated int32 deletedDepartmentIDs = 8;   // 删除（含撤销、非部门节点）的部门
+  repeated string deletedUserIDs = 9;        // 删除（离职、不再是联系人）的人
+  repeated OrgCompany companies = 10;        // 新增和修改的企业（full 时为全部）
+  repeated int32 deletedCompanyIDs = 11;     // 删除的企业
+  repeated OrgMembership memberships = 12;   // 新增和修改的归属（full 时为全部）
+  repeated OrgMembershipKey deletedMemberships = 13; // 删除的归属（离职、调出企业）
+  repeated OrgMember ownBots = 14;           // 当前用户自己的数字员工（按用户，不进版本，每次返回完整列表，客户端整体替换）
+}
+
+// NotifyOrganizationChangedReq 组织数据变化通知（仅 IM 管理员调用）
+message NotifyOrganizationChangedReq {
+  int32 companyID = 1;  // 变化的企业；0 表示全部企业
+}
+
+message NotifyOrganizationChangedResp {}

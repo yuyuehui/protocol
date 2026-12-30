@@ -53,6 +53,7 @@ const (
 	Agent_RetryReview_FullMethodName                 = "/openim.agent.Agent/retryReview"
 	Agent_ListMarket_FullMethodName                  = "/openim.agent.Agent/listMarket"
 	Agent_ListMyInstances_FullMethodName             = "/openim.agent.Agent/listMyInstances"
+	Agent_ListInstanceTools_FullMethodName           = "/openim.agent.Agent/listInstanceTools"
 	Agent_GetMyClone_FullMethodName                  = "/openim.agent.Agent/getMyClone"
 	Agent_GetInstanceConfig_FullMethodName           = "/openim.agent.Agent/getInstanceConfig"
 	Agent_DescribeScope_FullMethodName               = "/openim.agent.Agent/describeScope"
@@ -169,6 +170,7 @@ type AgentClient interface {
 	RetryReview(ctx context.Context, in *RetryReviewReq, opts ...grpc.CallOption) (*RetryReviewResp, error)
 	ListMarket(ctx context.Context, in *ListMarketReq, opts ...grpc.CallOption) (*ListMarketResp, error)
 	ListMyInstances(ctx context.Context, in *ListMyInstancesReq, opts ...grpc.CallOption) (*ListMyInstancesResp, error)
+	ListInstanceTools(ctx context.Context, in *ListInstanceToolsReq, opts ...grpc.CallOption) (*ListInstanceToolsResp, error)
 	GetMyClone(ctx context.Context, in *GetMyCloneReq, opts ...grpc.CallOption) (*GetMyCloneResp, error)
 	GetInstanceConfig(ctx context.Context, in *GetInstanceConfigReq, opts ...grpc.CallOption) (*GetInstanceConfigResp, error)
 	DescribeScope(ctx context.Context, in *DescribeScopeReq, opts ...grpc.CallOption) (*DescribeScopeResp, error)
@@ -591,6 +593,16 @@ func (c *agentClient) ListMyInstances(ctx context.Context, in *ListMyInstancesRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMyInstancesResp)
 	err := c.cc.Invoke(ctx, Agent_ListMyInstances_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentClient) ListInstanceTools(ctx context.Context, in *ListInstanceToolsReq, opts ...grpc.CallOption) (*ListInstanceToolsResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListInstanceToolsResp)
+	err := c.cc.Invoke(ctx, Agent_ListInstanceTools_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1386,6 +1398,7 @@ type AgentServer interface {
 	RetryReview(context.Context, *RetryReviewReq) (*RetryReviewResp, error)
 	ListMarket(context.Context, *ListMarketReq) (*ListMarketResp, error)
 	ListMyInstances(context.Context, *ListMyInstancesReq) (*ListMyInstancesResp, error)
+	ListInstanceTools(context.Context, *ListInstanceToolsReq) (*ListInstanceToolsResp, error)
 	GetMyClone(context.Context, *GetMyCloneReq) (*GetMyCloneResp, error)
 	GetInstanceConfig(context.Context, *GetInstanceConfigReq) (*GetInstanceConfigResp, error)
 	DescribeScope(context.Context, *DescribeScopeReq) (*DescribeScopeResp, error)
@@ -1575,6 +1588,9 @@ func (UnimplementedAgentServer) ListMarket(context.Context, *ListMarketReq) (*Li
 }
 func (UnimplementedAgentServer) ListMyInstances(context.Context, *ListMyInstancesReq) (*ListMyInstancesResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMyInstances not implemented")
+}
+func (UnimplementedAgentServer) ListInstanceTools(context.Context, *ListInstanceToolsReq) (*ListInstanceToolsResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListInstanceTools not implemented")
 }
 func (UnimplementedAgentServer) GetMyClone(context.Context, *GetMyCloneReq) (*GetMyCloneResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMyClone not implemented")
@@ -2430,6 +2446,24 @@ func _Agent_ListMyInstances_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServer).ListMyInstances(ctx, req.(*ListMyInstancesReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Agent_ListInstanceTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListInstanceToolsReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).ListInstanceTools(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Agent_ListInstanceTools_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).ListInstanceTools(ctx, req.(*ListInstanceToolsReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3926,6 +3960,10 @@ var Agent_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "listMyInstances",
 			Handler:    _Agent_ListMyInstances_Handler,
+		},
+		{
+			MethodName: "listInstanceTools",
+			Handler:    _Agent_ListInstanceTools_Handler,
 		},
 		{
 			MethodName: "getMyClone",

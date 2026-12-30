@@ -44,6 +44,7 @@ const (
 	Msg_GetMessageContext_FullMethodName                = "/openim.msg.msg/GetMessageContext"
 	Msg_GetMessagePage_FullMethodName                   = "/openim.msg.msg/GetMessagePage"
 	Msg_SearchMessage_FullMethodName                    = "/openim.msg.msg/SearchMessage"
+	Msg_SearchConversationMsg_FullMethodName            = "/openim.msg.msg/SearchConversationMsg"
 	Msg_SendMsg_FullMethodName                          = "/openim.msg.msg/SendMsg"
 	Msg_SendSimpleMsg_FullMethodName                    = "/openim.msg.msg/SendSimpleMsg"
 	Msg_SetUserConversationsMinSeq_FullMethodName       = "/openim.msg.msg/SetUserConversationsMinSeq"
@@ -112,11 +113,12 @@ type MsgClient interface {
 	// 拉取历史消息（包括用户的，以及指定群组的）
 	PullMessageBySeqs(ctx context.Context, in *sdkws.PullMessageBySeqsReq, opts ...grpc.CallOption) (*sdkws.PullMessageBySeqsResp, error)
 	GetSeqMessage(ctx context.Context, in *GetSeqMessageReq, opts ...grpc.CallOption) (*GetSeqMessageResp, error)
-	//取目标消息及其前后的消息（消息定位窗口）
+	// 取目标消息及其前后的消息（消息定位窗口）
 	GetMessageContext(ctx context.Context, in *GetMessageContextReq, opts ...grpc.CallOption) (*GetMessageContextResp, error)
-	//按方向分页读取消息（消息窗口的双向分页）
+	// 按方向分页读取消息（消息窗口的双向分页）
 	GetMessagePage(ctx context.Context, in *GetMessagePageReq, opts ...grpc.CallOption) (*GetMessagePageResp, error)
 	SearchMessage(ctx context.Context, in *SearchMessageReq, opts ...grpc.CallOption) (*SearchMessageResp, error)
+	SearchConversationMsg(ctx context.Context, in *SearchConversationMsgReq, opts ...grpc.CallOption) (*SearchConversationMsgResp, error)
 	// 发送消息
 	SendMsg(ctx context.Context, in *SendMsgReq, opts ...grpc.CallOption) (*SendMsgResp, error)
 	// 简易发送消息
@@ -287,6 +289,16 @@ func (c *msgClient) SearchMessage(ctx context.Context, in *SearchMessageReq, opt
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SearchMessageResp)
 	err := c.cc.Invoke(ctx, Msg_SearchMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SearchConversationMsg(ctx context.Context, in *SearchConversationMsgReq, opts ...grpc.CallOption) (*SearchConversationMsgResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchConversationMsgResp)
+	err := c.cc.Invoke(ctx, Msg_SearchConversationMsg_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -809,11 +821,12 @@ type MsgServer interface {
 	// 拉取历史消息（包括用户的，以及指定群组的）
 	PullMessageBySeqs(context.Context, *sdkws.PullMessageBySeqsReq) (*sdkws.PullMessageBySeqsResp, error)
 	GetSeqMessage(context.Context, *GetSeqMessageReq) (*GetSeqMessageResp, error)
-	//取目标消息及其前后的消息（消息定位窗口）
+	// 取目标消息及其前后的消息（消息定位窗口）
 	GetMessageContext(context.Context, *GetMessageContextReq) (*GetMessageContextResp, error)
-	//按方向分页读取消息（消息窗口的双向分页）
+	// 按方向分页读取消息（消息窗口的双向分页）
 	GetMessagePage(context.Context, *GetMessagePageReq) (*GetMessagePageResp, error)
 	SearchMessage(context.Context, *SearchMessageReq) (*SearchMessageResp, error)
+	SearchConversationMsg(context.Context, *SearchConversationMsgReq) (*SearchConversationMsgResp, error)
 	// 发送消息
 	SendMsg(context.Context, *SendMsgReq) (*SendMsgResp, error)
 	// 简易发送消息
@@ -919,6 +932,9 @@ func (UnimplementedMsgServer) GetMessagePage(context.Context, *GetMessagePageReq
 }
 func (UnimplementedMsgServer) SearchMessage(context.Context, *SearchMessageReq) (*SearchMessageResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method SearchMessage not implemented")
+}
+func (UnimplementedMsgServer) SearchConversationMsg(context.Context, *SearchConversationMsgReq) (*SearchConversationMsgResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchConversationMsg not implemented")
 }
 func (UnimplementedMsgServer) SendMsg(context.Context, *SendMsgReq) (*SendMsgResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendMsg not implemented")
@@ -1267,6 +1283,24 @@ func _Msg_SearchMessage_Handler(srv interface{}, ctx context.Context, dec func(i
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MsgServer).SearchMessage(ctx, req.(*SearchMessageReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SearchConversationMsg_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchConversationMsgReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SearchConversationMsg(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SearchConversationMsg_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SearchConversationMsg(ctx, req.(*SearchConversationMsgReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2217,6 +2251,10 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SearchMessage",
 			Handler:    _Msg_SearchMessage_Handler,
+		},
+		{
+			MethodName: "SearchConversationMsg",
+			Handler:    _Msg_SearchConversationMsg_Handler,
 		},
 		{
 			MethodName: "SendMsg",
