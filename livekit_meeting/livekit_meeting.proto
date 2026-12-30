@@ -247,6 +247,9 @@ message GetMeetingListReq {
   openim.protobuf.BoolValue showInCalendar = 5;
   sdkws.RequestPagination pagination = 6;
   string keyword = 7;                  // 搜索关键词，模糊匹配会议名称、发起人昵称、参会人昵称（OR关系）
+  // 排序：0=创建时间倒序（默认，和以前一样） 1=开会时间升序 2=开会时间降序。
+  // 开会时间：有实际开始时间用它，没有用预定时间，都没有用创建时间；时间相同再按会议编号排，翻页不重复不遗漏
+  int32 sortOrder = 8;
 }
 
 message GetMeetingListResp {

@@ -1805,8 +1805,11 @@ type GetMeetingListReq struct {
 	ShowInCalendar *wrapperspb.BoolValue    `protobuf:"bytes,5,opt,name=showInCalendar,proto3" json:"showInCalendar"`
 	Pagination     *sdkws.RequestPagination `protobuf:"bytes,6,opt,name=pagination,proto3" json:"pagination"`
 	Keyword        string                   `protobuf:"bytes,7,opt,name=keyword,proto3" json:"keyword"` // 搜索关键词，模糊匹配会议名称、发起人昵称、参会人昵称（OR关系）
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 排序：0=创建时间倒序（默认，和以前一样） 1=开会时间升序 2=开会时间降序。
+	// 开会时间：有实际开始时间用它，没有用预定时间，都没有用创建时间；时间相同再按会议编号排，翻页不重复不遗漏
+	SortOrder     int32 `protobuf:"varint,8,opt,name=sortOrder,proto3" json:"sortOrder"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetMeetingListReq) Reset() {
@@ -1886,6 +1889,13 @@ func (x *GetMeetingListReq) GetKeyword() string {
 		return x.Keyword
 	}
 	return ""
+}
+
+func (x *GetMeetingListReq) GetSortOrder() int32 {
+	if x != nil {
+		return x.SortOrder
+	}
+	return 0
 }
 
 type GetMeetingListResp struct {
@@ -5746,7 +5756,7 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x8f\x01\n" +
 	"\x0fJoinMeetingResp\x12=\n" +
 	"\ameeting\x18\x01 \x01(\v2#.openim.livekit_meeting.MeetingInfoR\ameeting\x12=\n" +
-	"\aliveKit\x18\x02 \x01(\v2#.openim.livekit_meeting.LiveKitInfoR\aliveKit\"\xa4\x02\n" +
+	"\aliveKit\x18\x02 \x01(\v2#.openim.livekit_meeting.LiveKitInfoR\aliveKit\"\xc2\x02\n" +
 	"\x11GetMeetingListReq\x12\x16\n" +
 	"\x06status\x18\x01 \x03(\tR\x06status\x12\x1c\n" +
 	"\tstartTime\x18\x02 \x01(\x03R\tstartTime\x12\x18\n" +
@@ -5756,7 +5766,8 @@ const file_livekit_meeting_livekit_meeting_proto_rawDesc = "" +
 	"\n" +
 	"pagination\x18\x06 \x01(\v2\x1f.openim.sdkws.RequestPaginationR\n" +
 	"pagination\x12\x18\n" +
-	"\akeyword\x18\a \x01(\tR\akeyword\"k\n" +
+	"\akeyword\x18\a \x01(\tR\akeyword\x12\x1c\n" +
+	"\tsortOrder\x18\b \x01(\x05R\tsortOrder\"k\n" +
 	"\x12GetMeetingListResp\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x05R\x05total\x12?\n" +
 	"\bmeetings\x18\x02 \x03(\v2#.openim.livekit_meeting.MeetingInfoR\bmeetings\"-\n" +
